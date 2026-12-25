@@ -10,5 +10,11 @@
     "ticket": "NAU-14",
     "spec": "catalogue-hint.spec.ts",
     "coverage": "The search placeholder, visible label, filtering and restoring the hint and all products after clearing."
+  },
+  {
+    "target": "nau-web-example-vue",
+    "ticket": "NAU-15",
+    "spec": "catalogue-basket.spec.ts",
+    "coverage": "Desktop and mobile basket controls, mixed quantities, discount across the three-unit boundary in both directions, totals, search independence, removal, quantity cap and reset. The existing catalogue tests still require each list item's text to be the product name alone. Prices and controls can sit alongside the list in a separate product section."
   }
 ]
