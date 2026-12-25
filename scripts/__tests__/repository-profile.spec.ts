@@ -160,3 +160,9 @@ it('checks real staged blobs twice, restores only reviewed E2E expectations and 
   write('src/other.ts', 'const x = 1')
   expect(gate().blockedRules).toContain('unlisted_path')
 })
+
+it('keeps React catalogue edits confined to the application component', () => {
+  const profile = readFileSync('policy/profiles/catalogue-react.json', 'utf8')
+  expect(repositoryProfile(profile, ['src/App.tsx'])).toEqual({ paths: ['src/App.tsx'], tests: {} })
+  expect(() => repositoryProfile(profile, ['src/App.vue'])).toThrow(/Invalid/)
+})

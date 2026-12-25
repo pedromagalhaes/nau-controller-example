@@ -1,7 +1,7 @@
 version: 1
 github:
   organisation: pedromagalhaes
-  controller: nau-pilot-controller
+  controller: nau-controller-example
   defaultBranch: main
   operator: pedromagalhaes
   appSlug: nau-delivery-agent
@@ -37,4 +37,5 @@ security:
   automaticMerge: false
   networkIsolation: true
 repositories:
-  nau-pilot-storefront: vue/web@catalogue
+  nau-web-example-vue: vue/web@catalogue
+  nau-web-example-react: react/web@catalogue-react
