@@ -1,4 +1,5 @@
 // @vitest-environment node
+import { referenceCli } from './reference-cli.ts'
 import { execFileSync } from 'node:child_process'
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -89,7 +90,7 @@ it.each([
     put('duration-ms', '12')
     const output = join(root, 'outputs')
     const summary = join(root, 'summary')
-    const log = execFileSync(process.execPath, ['scripts/jira-delivery-cli.ts', 'result'], {
+    const log = execFileSync(process.execPath, [referenceCli('jira-delivery'), 'result'], {
       encoding: 'utf8',
       env: {
         AGENT_TARGET: 'nau-web',

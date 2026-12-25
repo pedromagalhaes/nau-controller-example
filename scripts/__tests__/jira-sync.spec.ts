@@ -1,3 +1,4 @@
+import { referenceCli } from './reference-cli.ts'
 import { manualQA } from '../manual-qa.ts'
 import { spawnSync } from 'node:child_process'
 import { SyncFailure, syncDiagnostic } from '../sync-diagnostic.ts'
@@ -438,7 +439,7 @@ it('emits one sanitised JSON line on CLI failure with no stack or ticket data', 
   const mock = 'globalThis.fetch=async()=>new Response("PRIVATE",{status:401})'
   const result = spawnSync(
     process.execPath,
-    ['--import', 'data:text/javascript,' + encodeURIComponent(mock), 'scripts/jira-sync-cli.ts'],
+    ['--import', 'data:text/javascript,' + encodeURIComponent(mock), referenceCli('jira-sync')],
     {
       encoding: 'utf8',
       env: {

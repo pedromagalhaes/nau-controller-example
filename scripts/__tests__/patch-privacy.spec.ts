@@ -1,3 +1,4 @@
+import { referenceCli } from './reference-cli.ts'
 import { execFileSync } from 'node:child_process'
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -72,7 +73,7 @@ it('classifies the collected index without printing generated text', () => {
       const log = execFileSync(
         process.execPath,
         [
-          join(root, 'scripts/gate-cli.ts'),
+          referenceCli('gate'),
           join(root, 'policy/policy.json'),
           verdict,
           'nau-lib-core',

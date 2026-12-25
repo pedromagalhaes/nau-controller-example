@@ -14,4 +14,4 @@ Use Jira intake in preview mode before any human approval. Transition mode requi
 
 ## Validation scope
 
-The separate pilot check verifies the installed profile in an offline Docker container. The full upstream regression suite also runs on pull requests. Some subprocess tests assume the reference installation and may reject a different repository list. Keep those failures visible until fixed upstream.
+The separate pilot check verifies the installed profile in an offline Docker container. The full upstream regression suite also runs on pull requests. Regression tests run their command-line tools against the reference fixture. The installed platform is validated separately against the real storefront.

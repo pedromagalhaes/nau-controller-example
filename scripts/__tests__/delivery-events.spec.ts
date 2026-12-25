@@ -1,3 +1,4 @@
+import { referenceCli } from './reference-cli.ts'
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -180,7 +181,8 @@ it('adds confirmed events to the public record without changing its verdict or l
     blockedRules: ['unlisted_path'],
   }
   writeFileSync(file, JSON.stringify(input))
-  const log = execFileSync(process.execPath, ['scripts/jira-delivery-cli.ts', 'events'], {
+  const cli = referenceCli('jira-delivery', 'assisted')
+  const log = execFileSync(process.execPath, [cli, 'events'], {
     encoding: 'utf8',
     env: {
       RUNNER_TEMP: temp,
@@ -193,7 +195,7 @@ it('adds confirmed events to the public record without changing its verdict or l
       AGENT_TARGET: record.targetRepo,
     },
   })
-  const installed = parsePlatform(readFileSync('nau.platform.yml', 'utf8'))
+  const installed = parsePlatform(readFileSync(join(cli, '../../nau.platform.yml'), 'utf8'))
   expect(installed.workflow.profile).toBe('assisted')
   const expected = deliveryEvents('123', input).map((entry) => ({
     ...entry,
