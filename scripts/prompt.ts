@@ -1,4 +1,3 @@
-import { browserCheck } from './browser-check.ts'
 import { defaultAgent } from './agent-profiles.ts'
 import { clarificationGuide } from './clarification.ts'
 import { riskGuide, scopeGuide } from './scope-guide.ts'
@@ -9,9 +8,17 @@ import type { DeliveryTicket } from './delivery-ticket.ts'
 export const RESULT_PATH = '.agent/result.json'
 
 export function buildPrompt(ticket: DeliveryTicket, agent: string = defaultAgent): string {
-  const target = targetPlan(ticket.requestedTarget ?? '')
-  const browser = browserCheck(target.name, ticket.id)
+  const target = targetPlan(ticket.requestedTarget ?? '', ticket.id)
+  const { browser } = target
   const reviewed = Object.keys(target.reviewedTests ?? {})
+  const readOnlyTests = Boolean(browser || (target.reviewedTests && !reviewed.length))
+  const testRules = readOnlyTests
+    ? 'Target tests are read-only. Run all approved checks. Fix failures in application code. If a protected assertion must change, stop with out_of_scope and test_contract.'
+    : reviewed.length
+      ? 'Only these reviewed tests may change: ' +
+        reviewed.join(', ') +
+        '. Update only the expected literal to the exact requested copy, preserving every assertion and using project formatting. The controller checks both file versions and requires R2 review. Use test_contract for incompatible tests.'
+      : 'A bug fix may edit an existing component and add a focused unit test in its adjacent __tests__ directory when both paths are in scope.'
   const deferred = target.checks
     .map((check) => 'pnpm ' + check)
     .filter((command) => !target.agentCommands.includes(command))
@@ -47,15 +54,15 @@ ${verification}
 ${target.layout === 'catalogue-react' ? 'The controller verified that pnpm build runs type-check and build-only. Run pnpm build to fulfil the build-only requirement. Do not invoke build-only separately.' : ''}
 ${browser ? 'The controller adds a mandatory Playwright test after the gate, outside your patch. Coverage: ' + browser.coverage + ' Leave this check pending in not_verified. Keep target tests unchanged.' : ''}
 Inspect permitted target files and relevant tests before deciding. ${target.R0.length ? `R0 candidates: ${target.R0.join(', ')}.` : ''}
-R1 candidates: ${target.R1.join(', ')}. The independent gate determines risk. Candidate paths never override forbidden paths, repository rules or ticket scope. A bug fix may edit an existing component and add a focused unit test in its adjacent __tests__ directory when both paths are in scope.
+R1 candidates: ${target.R1.join(', ')}. The independent gate determines risk. Candidate paths never override forbidden paths, repository rules or ticket scope.
 ${coverage}
-${reviewed.length ? 'Only these reviewed tests may change: ' + reviewed.join(', ') + '. Update only the expected literal to the exact requested copy, preserving every assertion and using project formatting. The controller checks both file versions and requires R2 review. Use test_contract for incompatible tests.' : target.reviewedTests ? 'Target tests are read-only. Run all approved checks.' : ''}
+${testRules}
 ${riskGuide}
-${scopeGuide}
+${scopeGuide(readOnlyTests)}
 Never skip required checks or weaken tests.
 
 Decide one of:
-- "implement": the request is clear, fits AGENTS.md and needs no forbidden path. Make the smallest change that does it, in every locale, with a unit test for bug fixes. Run the approved checks and fix what fails within scope.
+- "implement": the request is clear, fits AGENTS.md and needs no forbidden path. Make the smallest change that does it, in every locale${readOnlyTests ? '' : ', with a unit test for bug fixes'}. Run the approved checks and fix what fails within scope.
 - "needs_info": the requester can resolve missing or contradictory criteria, including a file restriction that prevents a required test change. Set needsInfoReason to the most specific applicable code. Use coverage_unclear if coverage cannot be verified, test_change_required only if a necessary test edit is excluded, and unspecified only as a last resort. Don't change any files. Ask specific questions the requester can answer without technical knowledge.
 - "out_of_scope": the change itself requires a forbidden path, dependency change, new external resource, deployment, another repository or otherwise violates mandatory policy. Choose the most specific scopeReason. Use policy_required_check if the request requires bypassing a mandatory check, policy_test_integrity if it requires weakening tests, or policy_repository_rule if another explicit repository rule forbids the change. Use policy_conflict only as a last resort. Don't change any files. Explain why in plain language.
 

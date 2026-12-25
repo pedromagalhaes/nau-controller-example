@@ -2,7 +2,9 @@ import { createInterface } from 'node:readline'
 import { readFileSync } from 'node:fs'
 import { runTool, tools } from './workspace-tools.ts'
 
-const commands = readFileSync('/opt/agent-commands', 'utf8').trim().split('\n')
+const { commands, writableFiles } = JSON.parse(readFileSync('/opt/agent-commands', 'utf8'))
+if (!Array.isArray(commands) || (writableFiles !== null && !Array.isArray(writableFiles)))
+  throw new Error('Invalid controller configuration')
 for await (const line of createInterface({ input: process.stdin })) {
   const { id, method, params } = JSON.parse(line)
   if (id === undefined) continue
@@ -19,7 +21,7 @@ for await (const line of createInterface({ input: process.stdin })) {
   else if (method === 'tools/call') {
     try {
       if (process.env.NAU_PHASE === 'analysis') throw new Error('Analysis has no workspace')
-      const text = runTool('/work', commands, params.name, params.arguments)
+      const text = runTool('/work', commands, params.name, params.arguments, writableFiles)
       send({ result: { content: [{ type: 'text', text }] } })
     } catch {
       send({

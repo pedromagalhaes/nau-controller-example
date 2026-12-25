@@ -6,6 +6,7 @@ import { expect, it, onTestFinished } from 'vitest'
 import { repositoryProfile } from '../repository-profile.ts'
 import { parsePlatform } from '../platform.ts'
 import { ticketPreflight } from '../ticket-preflight.ts'
+import { runTool } from '../workspace-tools.ts'
 
 const source = readFileSync('scripts/__tests__/fixtures/client.yml', 'utf8')
 const pair = { before: 'a'.repeat(40), after: 'b'.repeat(40) }
@@ -95,17 +96,32 @@ it('checks real staged blobs twice, restores only reviewed E2E expectations and 
     join(controller, 'policy/profiles/store.json'),
     JSON.stringify({ paths, tests: { [unit]: approved, [browser]: approved } }),
   )
-  const gate = (...args: string[]) => {
-    run(process.execPath, [
-      join(controller, 'scripts/gate-cli.ts'),
-      join(controller, 'policy/policy.json'),
-      join(dir, 'result.json'),
-      'storefront',
-      ...args,
-    ])
+  writeFileSync(
+    join(controller, 'policy/browser/checks.json'),
+    JSON.stringify([
+      { target: 'storefront', ticket: 'APP-15', spec: 'basket.spec.ts', coverage: 'Basket' },
+    ]),
+  )
+  const gate = (mode = '', ticket = 'APP-12') => {
+    run(
+      process.execPath,
+      [
+        join(controller, 'scripts/gate-cli.ts'),
+        join(controller, 'policy/policy.json'),
+        join(dir, 'result.json'),
+        'storefront',
+        ...(mode ? [mode] : []),
+      ],
+      { JIRA_KEY: ticket },
+    )
     return JSON.parse(readFileSync(join(dir, 'result.json'), 'utf8'))
   }
   expect(gate().level).toBe('R2')
+  for (const mode of ['--staged', '']) {
+    const restricted = gate(mode, 'APP-15')
+    expect(restricted.level).toBe('R3')
+    expect(restricted.blockedRules).toContain('unlisted_path')
+  }
   const result = join(dir, 'agent-output')
   mkdirSync(result)
   writeFileSync(
@@ -165,4 +181,28 @@ it('keeps React catalogue edits confined to the application component', () => {
   const profile = readFileSync('policy/profiles/catalogue-react.json', 'utf8')
   expect(repositoryProfile(profile, ['src/App.tsx'])).toEqual({ paths: ['src/App.tsx'], tests: {} })
   expect(() => repositoryProfile(profile, ['src/App.vue'])).toThrow(/Invalid/)
+})
+it('allows inspection but blocks both edit tools outside the controller list', () => {
+  const root = mkdtempSync(join(tmpdir(), 'restricted-tests-'))
+  onTestFinished(() => rmSync(root, { recursive: true, force: true }))
+  for (const path of ['src/__tests__/App.spec.ts', 'e2e/catalogue.spec.ts']) {
+    const args = { path, content: 'changed', before: 'original', after: 'changed' }
+    runTool(root, [], 'write', { path, content: 'original' })
+    for (const name of ['write', 'replace_text']) {
+      expect(() => runTool(root, [], name, args, paths)).toThrow('Protected file')
+    }
+    expect(runTool(root, [], 'read', { path }, paths)).toBe('original')
+  }
+  expect(runTool(root, [], 'write', { path: 'src/App.vue', content: 'original' }, paths)).toBe(
+    'Written',
+  )
+  expect(
+    runTool(
+      root,
+      [],
+      'replace_text',
+      { path: 'src/App.vue', before: 'original', after: 'changed' },
+      paths,
+    ),
+  ).toBe('Replaced')
 })

@@ -96,7 +96,14 @@ if (mode === 'pin') {
       writeFileSync(temp + '/analysis.md', approval.analysis, { mode: 0o600, flag: 'wx' })
       writeFileSync(temp + '/analysis-schema.json', JSON.stringify(analysisSchema), { flag: 'wx' })
       writeFileSync(temp + '/prompt.md', approval.prompt, { mode: 0o600, flag: 'wx' })
-      writeFileSync(temp + '/agent-commands', plan.agentCommands.join('\n') + '\n', { flag: 'wx' })
+      const commands =
+        required('AGENT_PROFILE') === 'codex'
+          ? JSON.stringify({
+              commands: plan.agentCommands,
+              writableFiles: targetPlan(target, key).writableFiles ?? null,
+            })
+          : plan.agentCommands.join('\n') + '\n'
+      writeFileSync(temp + '/agent-commands', commands, { flag: 'wx' })
     }
   }
 } else if (mode === 'events') {

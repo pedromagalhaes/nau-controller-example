@@ -67,6 +67,7 @@ export function runTool(
   commands: string[],
   name: string,
   args: Record<string, string>,
+  writableFiles: readonly string[] | null = null,
 ) {
   if (name === 'check') {
     const command = args.command
@@ -89,7 +90,8 @@ export function runTool(
     throw new Error('Invalid project path')
   if (
     (name === 'write' || name === 'replace_text') &&
-    (!['src', 'e2e'].includes(parts[0] ?? '') ||
+    ((writableFiles !== null && !writableFiles.includes(args.path ?? '')) ||
+      !['src', 'e2e'].includes(parts[0] ?? '') ||
       parts.length < 2 ||
       parts.includes('package.json') ||
       parts.includes('nau.config.yml'))

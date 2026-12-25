@@ -122,6 +122,28 @@ it.each(['claude-code', 'codex'])(
   },
 )
 
+it('keeps Vue basket test permissions separate from reviewed copy changes', () => {
+  const target = 'nau-web-example-vue'
+  const entry = platform.repositories.get(target)
+  try {
+    platform.repositories.set(target, { stack: 'vue', profile: 'web', layout: 'catalogue' })
+    const ticket = { ...deliveryTicket(issue), requestedTarget: target, id: 'NAU-15' }
+    const prompt = buildPrompt(ticket, 'codex').split('</ticket>')[1]!
+    expect(prompt).toContain('R1 candidates: src/App.vue.')
+    expect(prompt).toContain('Target tests are read-only')
+    expect(prompt).toContain('mandatory Playwright test')
+    expect(prompt).not.toMatch(
+      /Only these reviewed tests may change|update it in scope|add a focused unit test|with a unit test for bug fixes/,
+    )
+    expect(buildPrompt({ ...ticket, id: 'NAU-12' }, 'codex')).toContain(
+      'Only these reviewed tests may change:',
+    )
+  } finally {
+    if (entry) platform.repositories.set(target, entry)
+    else platform.repositories.delete(target)
+  }
+})
+
 it('delegates only the reviewed React hint test while keeping target tests read-only', () => {
   const target = 'nau-web-example-react'
   const entry = platform.repositories.get(target)

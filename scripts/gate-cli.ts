@@ -21,7 +21,7 @@ const git = (...args: string[]) =>
   execFileSync('git', args, { encoding: 'utf8', maxBuffer: 1 << 26 })
 
 const shared = JSON.parse(readFileSync(policyPath, 'utf8')) as Policy
-const policy = target === undefined ? shared : targetPolicy(target, shared)
+const policy = target === undefined ? shared : targetPolicy(target, shared, process.env.JIRA_KEY)
 if (target !== undefined) {
   for (const path of targetPlan(target).baseOnlyPaths) {
     if (!git('ls-tree', '-r', '--name-only', 'HEAD', '--', path)) {
