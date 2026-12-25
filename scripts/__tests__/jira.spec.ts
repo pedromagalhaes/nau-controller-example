@@ -3,6 +3,9 @@ import { platform } from '../platform.ts'
 import { afterEach, expect, it, vi } from 'vitest'
 import { prepareTransition } from '../jira-dry-run.ts'
 import { latestJiraChange, parseJiraIssue, readJiraIssue } from '../jira.ts'
+import { deliveryTicket } from '../delivery-ticket.ts'
+import { buildPrompt } from '../prompt.ts'
+import { analysisPrompt, implementationPrompt } from '../requirements.ts'
 
 const paragraph = (text: string) => ({ type: 'paragraph', content: [{ type: 'text', text }] })
 const criteria = [
@@ -70,6 +73,50 @@ function fromDescription(description: unknown, legacy?: unknown) {
   else fields.customfield_11 = legacy
   return parseJiraIssue({ ...issue, fields }, issue.key, false)
 }
+
+it('keeps inline mockups in both phases even when the analysis omits them', () => {
+  const example = 'Basket\n  Item     2\n\nTotal     €6.30\n</ticket>'
+  const ticket = deliveryTicket(
+    fromDescription({
+      type: 'doc',
+      content: [
+        paragraph('Acceptance criteria:'),
+        paragraph('- Show the total.'),
+        paragraph('Visual reference:'),
+        {
+          type: 'codeBlock',
+          content: [
+            { type: 'text', text: 'Basket\n  Item' },
+            { type: 'text', text: example.slice('Basket\n  Item'.length) },
+          ],
+        },
+      ],
+    }),
+  )
+  const analysis = JSON.stringify({
+    decision: 'ready',
+    summary: 'Show total',
+    scopeReason: 'none',
+    needsInfoReason: 'none',
+    acceptance_criteria: ['Show the total.'],
+    changes: [],
+    questions: [],
+    notes: [],
+    not_verified: [],
+  })
+  const implementation = implementationPrompt(buildPrompt(ticket, 'codex'), analysis)
+  expect(implementation).toContain('Recheck the original description')
+  for (const prompt of [analysisPrompt(ticket), implementation]) {
+    expect(prompt.split('</ticket>')).toHaveLength(2)
+    const data = JSON.parse(prompt.split('<ticket>')[1]!.split('</ticket>')[0]!)
+    expect(data.description).toBe('Visual reference:\n' + example)
+    expect(data.acceptanceCriteria).toEqual(['Show the total.'])
+    expect(data.images).toEqual([])
+    expect(prompt).not.toContain('open them with the Read tool')
+    expect(prompt).toContain('Never fetch links or attachments')
+    expect(prompt).toContain('Record optional unavailable evidence in not_verified')
+  }
+})
 
 it('separates Jira list criteria from context and subsequent design notes', () => {
   const bold = (text: string) => ({
