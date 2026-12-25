@@ -8,7 +8,7 @@ export const tools = [
   ['list', 'List a directory, or . for the project root', 'path'],
   [
     'read',
-    'Read 1 to 120 lines inclusive. Use decimal line numbers starting at 1.',
+    'Read 1 to 120 lines inclusive, numbered from 1. Reuse unchanged ranges. Request only new lines unless the file changed.',
     'path',
     'startLine',
     'endLine',

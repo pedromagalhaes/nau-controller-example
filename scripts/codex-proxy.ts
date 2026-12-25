@@ -2,6 +2,7 @@ import { refusals } from './codex-refusals.ts'
 import { createServer } from 'node:http'
 import { agentProfile, codexModel } from './agent-profiles.ts'
 import { tools } from './workspace-tools.ts'
+import { compactHistory } from './codex-context.ts'
 
 const model = agentProfile('codex').model
 const { inputPrice, cachedPrice, outputPrice } = codexModel.usdPerMillion
@@ -71,6 +72,7 @@ function prepareRequest(body: string, remaining: number) {
     )
   )
     throw new Error('Invalid Codex request')
+  const context = compactHistory(data.input)
   // Only local functions are advertised, even when the CLI offers additional tools.
   const request = {
     model,
@@ -78,7 +80,7 @@ function prepareRequest(body: string, remaining: number) {
     store: false,
     parallel_tool_calls: false,
     instructions: data.instructions,
-    input: data.input,
+    input: context.items,
     text: data.text,
     reasoning: { effort: 'low' },
     include: ['reasoning.encrypted_content'],
@@ -97,12 +99,31 @@ function prepareRequest(body: string, remaining: number) {
       },
     ],
   }
-  const bytes = Buffer.byteLength(JSON.stringify(request))
-  const reserved = (bytes + 4096) * inputPrice
-  const limit = Math.min(8192, Math.floor((remaining * million - reserved) / outputPrice))
+  const size = () => Buffer.byteLength(JSON.stringify(request))
+  const available = remaining * million
+  const reserve = (bytes: number) => (bytes + 4096) * inputPrice
+  const initial = size()
+  const finalTokens = 2048
+  const next = reserve(initial + 16384) + finalTokens * outputPrice
+  const workingCap = Math.floor((available - reserve(initial) - next) / outputPrice)
+  const finish = context.stalled || (context.calls > 0 && workingCap < 1024)
+  if (finish) {
+    Object.assign(request, {
+      tool_choice: 'none',
+      instructions:
+        (request.instructions ?? '') +
+        '\nReturn the final structured result now. No more tools. Never claim unverified work or report implement for an incomplete change. Include outstanding checks in not_verified.',
+    })
+  }
+  const bytes = size()
+  const reserved = reserve(bytes)
+  const limit = Math.min(
+    8192,
+    !finish && context.calls > 0 ? workingCap : Math.floor((available - reserved) / outputPrice),
+  )
   const metrics = {
     requestBytes: bytes,
-    toolOutputBytes: data.input.reduce(
+    toolOutputBytes: request.input.reduce(
       (sum: number, item: Record<string, unknown>) =>
         item.type === 'function_call_output'
           ? sum + Buffer.byteLength(JSON.stringify(item.output))
@@ -113,7 +134,20 @@ function prepareRequest(body: string, remaining: number) {
     outputTokenCap: Number.isFinite(limit) && limit >= 256 ? limit : 0,
   }
   if (!Number.isFinite(limit) || limit < 256) throw new ReservationError(metrics)
-  return { body: JSON.stringify({ ...request, max_output_tokens: limit }), metrics }
+  return {
+    body: JSON.stringify({ ...request, max_output_tokens: limit }),
+    metrics,
+    finish,
+    diagnostics: context.calls
+      ? {
+          removedBytes:
+            Buffer.byteLength(JSON.stringify(data.input)) -
+            Buffer.byteLength(JSON.stringify(context.items)),
+          repeatedReads: context.duplicates,
+          finalReason: context.stalled ? 'no_progress' : finish ? 'budget' : 'none',
+        }
+      : {},
+  }
 }
 
 const safeReasons = new Set([
@@ -252,7 +286,7 @@ export function createCodexProxy({
         if (size > 1024 * 1024) return refuse('request_too_large')
         chunks.push(chunk)
       }
-      const { body, metrics } = prepareRequest(
+      const { body, metrics, finish, diagnostics } = prepareRequest(
         Buffer.concat(chunks).toString('utf8'),
         maxUsd - spent,
       )
@@ -289,7 +323,8 @@ export function createCodexProxy({
       const usd = codexCost(stream.toString('utf8'))
       category = 'proxy_error'
       spent += usd
-      log({ model, request: served, usd, spentUsd: spent, ...metrics })
+      log({ model, request: served, usd, spentUsd: spent, ...metrics, ...diagnostics })
+      if (finish) stopped = true
       if (spent > maxUsd) return refuse('budget_limit')
       res.writeHead(200, { 'content-type': 'text/event-stream' })
       res.end(stream)

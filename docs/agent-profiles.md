@@ -63,7 +63,7 @@ The runner validates the final JSON and reports the decision, numeric metrics
 and only the applicable reason code (`scopeReason` for `out_of_scope` or
 `needsInfoReason` for `needs_info`). Codex turn count remains null.
 
-The workflow sets USD 1 and 400 requests per run. Claude Code has its own
+The platform sets the per-run budget. Claude Code has its own
 budget flag. The Codex proxy serializes requests, estimates input from bytes,
 bounds output and accounts for cached input and output using the
 [model rates](https://developers.openai.com/api/docs/models/gpt-5.4-mini).
@@ -78,6 +78,24 @@ Run `pnpm test` for offline policy, accounting and tool tests. Local Docker
 verification used the actual Codex CLI with simulated Responses events.
 A paid provider run and live GitHub dispatch remain separate validation steps.
 Deploy the site's snapshot allowlist before producing the first Codex record.
+
+### Codex context and final response
+
+The proxy validates the full input before reducing history. It drops encrypted
+reasoning immediately before older completed tool pairs, keeping the latest
+two pairs intact except for duplicate read results. For identical read or list
+arguments and results it keeps the newest copy. Checks and edits reset this
+deduplication. Messages, tool calls, edits and check results remain available.
+
+The estimate uses the reduced request's UTF-8 bytes plus 4096 tokens at the
+uncached input rate. After a tool exchange, working turns leave room for
+another input with 16 KiB growth and 2048 output tokens. This is a planning
+allowance. Every request is checked again against the actual remaining budget.
+Below 1024 working tokens, the proxy requests a final response without tools.
+It does the same for four identical read-only exchanges or three repetitions
+of a two- or three-step cycle. It stops after that response. Existing gates
+and mandatory checks still apply. Diagnostics include only counts, sizes and
+fixed reason codes for these decisions.
 
 ### Codex proxy diagnostics
 
