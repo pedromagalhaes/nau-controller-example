@@ -1,3 +1,4 @@
+import { browserCheck } from './browser-check.ts'
 import { defaultAgent } from './agent-profiles.ts'
 import { clarificationGuide } from './clarification.ts'
 import { riskGuide, scopeGuide } from './scope-guide.ts'
@@ -9,6 +10,8 @@ export const RESULT_PATH = '.agent/result.json'
 
 export function buildPrompt(ticket: DeliveryTicket, agent: string = defaultAgent): string {
   const target = targetPlan(ticket.requestedTarget ?? '')
+  const browser = browserCheck(target.name, ticket.id)
+  const reviewed = Object.keys(target.reviewedTests ?? {})
   const deferred = target.checks
     .map((check) => 'pnpm ' + check)
     .filter((command) => !target.agentCommands.includes(command))
@@ -41,10 +44,12 @@ ${JSON.stringify(ticket, null, 2).replaceAll('<', '\\u003c')}
 
 ${scope}
 ${verification}
+${target.layout === 'catalogue-react' ? 'The controller verified that pnpm build runs type-check and build-only. Run pnpm build to fulfil the build-only requirement. Do not invoke build-only separately.' : ''}
+${browser ? 'The controller adds a mandatory Playwright test after the gate, outside your patch. Coverage: ' + browser.coverage + ' Leave this check pending in not_verified. Keep target tests unchanged.' : ''}
 Inspect permitted target files and relevant tests before deciding. ${target.R0.length ? `R0 candidates: ${target.R0.join(', ')}.` : ''}
 R1 candidates: ${target.R1.join(', ')}. The independent gate determines risk. Candidate paths never override forbidden paths, repository rules or ticket scope. A bug fix may edit an existing component and add a focused unit test in its adjacent __tests__ directory when both paths are in scope.
 ${coverage}
-${target.reviewedTests ? 'Only these reviewed tests may change: ' + Object.keys(target.reviewedTests).join(', ') + '. Update only the expected literal to the exact requested copy, preserving every assertion and using project formatting. The controller checks both file versions and requires R2 review. Use test_contract for incompatible tests.' : ''}
+${reviewed.length ? 'Only these reviewed tests may change: ' + reviewed.join(', ') + '. Update only the expected literal to the exact requested copy, preserving every assertion and using project formatting. The controller checks both file versions and requires R2 review. Use test_contract for incompatible tests.' : target.reviewedTests ? 'Target tests are read-only. Run all approved checks.' : ''}
 ${riskGuide}
 ${scopeGuide}
 Never skip required checks or weaken tests.
