@@ -23,3 +23,13 @@ it('adds a controller-owned test only for the reviewed pair and never overwrites
     'Invalid browser check',
   )
 })
+
+it('uses the same hint check for the paired Vue and React tickets only', () => {
+  const vue = browserCheck('nau-web-example-vue', 'NAU-14')
+  const react = browserCheck('nau-web-example-react', 'NAU-13')
+  expect(vue?.spec).toBe('catalogue-hint.spec.ts')
+  expect(vue?.spec).toBe(react?.spec)
+  expect(vue?.coverage).toBe(react?.coverage)
+  expect(browserCheck('nau-web-example-react', 'NAU-14')).toBeUndefined()
+  expect(browserCheck('nau-web-example-vue', 'NAU-12')).toBeUndefined()
+})

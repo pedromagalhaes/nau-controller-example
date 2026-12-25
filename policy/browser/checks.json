@@ -4,5 +4,11 @@
     "ticket": "NAU-13",
     "spec": "catalogue-hint.spec.ts",
     "coverage": "The search placeholder, visible label, filtering and restoring the hint and all products after clearing."
+  },
+  {
+    "target": "nau-web-example-vue",
+    "ticket": "NAU-14",
+    "spec": "catalogue-hint.spec.ts",
+    "coverage": "The search placeholder, visible label, filtering and restoring the hint and all products after clearing."
   }
 ]
