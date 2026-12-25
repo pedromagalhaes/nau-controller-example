@@ -126,6 +126,15 @@ if (mode === 'pin') {
     if (process.env.GITHUB_STEP_SUMMARY)
       appendFileSync(process.env.GITHUB_STEP_SUMMARY, diagnostic.summary + '\n')
   }
+  if (!('manualChange' in metadata) && metadata.decision === 'out_of_scope') {
+    const scopePhase = implementationStarted ? 'implementation' : 'analysis'
+    Object.assign(metadata, { scopePhase })
+    const message =
+      'Agent scope decision: ' + scopePhase + ' / ' + (metadata.scopeReason ?? 'unspecified')
+    console.log(message)
+    if (process.env.GITHUB_STEP_SUMMARY)
+      appendFileSync(process.env.GITHUB_STEP_SUMMARY, message + '\n')
+  }
   output('decision', metadata.decision)
   output('metrics', JSON.stringify(metadata))
 } else if (mode === 'report') {

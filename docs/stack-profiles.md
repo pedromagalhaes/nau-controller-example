@@ -71,3 +71,39 @@ repository still requires explicit onboarding in the repository allowlist,
 Jira choices, GitHub App scope and publication controls. Adding a different
 runtime requires a reviewed installer, isolated image, command allowlist
 and validation adapter. Never accept executable setup from the declaration.
+
+## Optional repository and test profiles
+
+For a web target, select a reviewed layout in the controller's nau.platform.yml.
+
+```yaml
+repositories:
+  shop: vue/web@catalogue
+```
+
+Keep the target declaration at vue/web. Without the suffix the existing stack
+rules apply. Store the layout in the controller at `policy/profiles/catalogue.json`.
+Start with `{"paths":["src/App.vue"],"tests":{}}`. List exact source paths
+within the stack's R1 scope. This layout disables R0. Forbidden paths still win.
+
+To update an expected result, review the complete formatted test diff, including
+assertions and coverage. Use the exact test path as a key under `tests` and an
+object with `before` and `after` as its value. Generate both 40-character Git
+blob IDs from trusted copies in the target checkout.
+
+```sh
+git rev-parse HEAD:src/__tests__/App.spec.ts
+git hash-object src/__tests__/App.spec.ts
+```
+
+Unit tests can sit beside source files or in __tests__ at the source root or
+under components, pages, composables or hooks. Browser tests live under e2e.
+Approve each pair through controller review. Never copy IDs from a ticket or
+agent response. Retire the pair after merge or review a fresh pair for a new change.
+
+The pinned revision must contain a known version of each listed test or validation
+stops with `reviewed_test_revision_mismatch`. Only the exact before-to-after
+change to a regular test file can proceed as an R2 draft or higher risk.
+Even formatting differences trigger `unreviewed_expectation` (R3). Checks restore
+the browser baseline, then independently verify and restore only reviewed
+browser changes from the gated tree. Runner configuration stays pinned.

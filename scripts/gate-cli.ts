@@ -32,11 +32,19 @@ if (target !== undefined) {
 if (mode !== '--staged') git('add', '-A')
 const nameStatus = parseNameStatus(git('diff', '--cached', '--name-status', '--no-renames'))
 const numstat = parseNumstat(git('diff', '--cached', '--numstat', '--no-renames'))
-const modes = parseRawModes(git('diff', '--cached', '--raw', '--no-renames'))
+const raw = git('diff', '--cached', '--raw', '--no-abbrev', '--no-renames')
+const modes = parseRawModes(raw)
+const entries = new Map(
+  raw.split('\n').map((line) => {
+    const [meta, path] = line.split('\t')
+    return [path, meta] as const
+  }),
+)
 const diffLines = parseDiffLines(git('diff', '--cached', '-U0', '--no-renames'))
 
 const changes: FileChange[] = nameStatus.map((entry) => ({
   ...entry,
+  rawEntry: entries.get(entry.path) ?? '',
   added: numstat.get(entry.path)?.added ?? 0,
   deleted: numstat.get(entry.path)?.deleted ?? 0,
   addedLines: diffLines.added.get(entry.path) ?? [],

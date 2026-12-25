@@ -1,3 +1,4 @@
+import { ticketPreflight } from './ticket-preflight.ts'
 import { resolveTarget } from './targets.ts'
 import { appendFileSync } from 'node:fs'
 import { latestJiraChange, readJiraIssue } from './jira.ts'
@@ -30,6 +31,8 @@ const ticket = await readJiraIssue(JIRA_KEY, JIRA_MODE === 'transition', JIRA_CL
 console.log('Jira issue validated (read only).')
 console.log('Target:', ticket.requestedTarget ?? 'unassigned')
 console.log('Explicit criteria lines:', ticket.acceptanceCriteria.length)
+const restriction = ticketPreflight(ticket)
+if (restriction) console.log('AI delivery blocked before spending:', restriction)
 console.log('Requirements analysis pending. Preview does not call a model.')
 
 if (JIRA_MODE === 'transition') {

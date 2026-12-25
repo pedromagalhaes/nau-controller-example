@@ -1,6 +1,8 @@
+import type { ReviewedTests } from './repository-profile.ts'
 export type RiskLevel = 'R0' | 'R1' | 'R2' | 'R3'
 
 export interface Policy {
+  reviewedTests?: ReviewedTests | undefined
   forbidUnlisted?: boolean
   forbidden: { paths: string[]; result: RiskLevel }
   externalResources: { addedLinePatterns: string[]; allowedOrigins: string[]; result: RiskLevel }
@@ -19,6 +21,7 @@ export interface Policy {
 }
 
 export interface FileChange {
+  rawEntry?: string
   path: string
   oldPath?: string
   status: 'A' | 'M' | 'D' | 'R'
@@ -43,6 +46,7 @@ const ruleCodes = [
   'file_limit',
   'line_limit',
   'unlisted_path',
+  'unreviewed_expectation',
 ] as const
 
 type RuleCode = (typeof ruleCodes)[number]
@@ -121,6 +125,10 @@ function countAssertions(lines: string[]): number {
   return lines.reduce((sum, line) => sum + (line.match(ASSERTION)?.length ?? 0), 0)
 }
 
+export function reviewedEntry(pair: ReviewedTests[string]) {
+  return ':100644 100644 ' + pair.before + ' ' + pair.after + ' M'
+}
+
 export function evaluate(policy: Policy, changes: FileChange[]): GateResult {
   const files = changes.map((c) => c.path)
   const linesChanged = changes.reduce((sum, c) => sum + c.added + c.deleted, 0)
@@ -149,6 +157,15 @@ export function evaluate(policy: Policy, changes: FileChange[]): GateResult {
     for (const path of paths) {
       if (matchesAny(path, policy.forbidden.paths)) {
         raise('forbidden_path', policy.forbidden.result, `forbidden path ${path}`)
+      }
+    }
+
+    if (policy.reviewedTests && Object.hasOwn(policy.reviewedTests, change.path)) {
+      const pair = policy.reviewedTests[change.path]!
+      if (change.status !== 'M' || change.oldPath || change.rawEntry !== reviewedEntry(pair)) {
+        raise('unreviewed_expectation', 'R3', 'Test change does not match the reviewed revision')
+      } else {
+        raise(null, 'R2', 'Reviewed test expectation requires human review')
       }
     }
 

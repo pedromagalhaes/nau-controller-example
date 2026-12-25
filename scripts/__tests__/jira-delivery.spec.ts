@@ -34,6 +34,16 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
+it.each([
+  'Pilot scope: validate intake and the existing baseline only. No implementation or AI delivery.',
+  'Sem implementação.',
+  'Do not use AI.',
+])('refuses explicit scope restrictions before a claim', (description) => {
+  expect(() =>
+    authorize({ ...ticket, description }, change, 'reviewer', 'nau-web', '123', enabled, now),
+  ).toThrow('ticket_delivery_prohibited')
+})
+
 it('binds a private prompt to the exact Jira transition and target', () => {
   const plan = authorize(ticket, change, 'reviewer', 'nau-web', '123', enabled, now)
   expect(plan.prompt).toContain('nau list')

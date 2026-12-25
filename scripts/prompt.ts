@@ -44,6 +44,7 @@ ${verification}
 Inspect permitted target files and relevant tests before deciding. ${target.R0.length ? `R0 candidates: ${target.R0.join(', ')}.` : ''}
 R1 candidates: ${target.R1.join(', ')}. The independent gate determines risk. Candidate paths never override forbidden paths, repository rules or ticket scope. A bug fix may edit an existing component and add a focused unit test in its adjacent __tests__ directory when both paths are in scope.
 ${coverage}
+${target.reviewedTests ? 'Only these reviewed tests may change: ' + Object.keys(target.reviewedTests).join(', ') + '. Update only the expected literal to the exact requested copy, preserving every assertion and using project formatting. The controller checks both file versions and requires R2 review. Use test_contract for incompatible tests.' : ''}
 ${riskGuide}
 ${scopeGuide}
 Never skip required checks or weaken tests.
@@ -54,6 +55,7 @@ Decide one of:
 - "out_of_scope": the change itself requires a forbidden path, dependency change, new external resource, deployment, another repository or otherwise violates mandatory policy. Choose the most specific scopeReason. Use policy_required_check if the request requires bypassing a mandatory check, policy_test_integrity if it requires weakening tests, or policy_repository_rule if another explicit repository rule forbids the change. Use policy_conflict only as a last resort. Don't change any files. Explain why in plain language.
 
 ${clarificationGuide}
+Use policy_unlisted_test for a required test outside the approved profile, policy_baseline_test for an immutable browser assertion, and policy_project_instruction for an explicit AGENTS.md prohibition. A ticket contradiction is needs_info, never a repository rule.
 Never ask for permission to bypass policy. A mandatory policy violation remains out_of_scope.
 Set scopeReason to none unless out_of_scope and needsInfoReason to none unless needs_info.
 Only implement a valid subset if it independently meets the acceptance criteria. Explain omitted extras in "notes".
