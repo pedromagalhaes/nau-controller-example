@@ -1,4 +1,4 @@
-name: Offline Vue pilot
+name: Offline catalogue checks
 on:
   push:
     branches: [feat/jira-pilot]
@@ -9,6 +9,13 @@ permissions:
 
 jobs:
   verify:
+    strategy:
+      matrix:
+        include:
+          - target: nau-web-example-vue
+            sha: f5fc833d087c78b28bbf3f0a474d02175759c77c
+          - target: nau-web-example-react
+            sha: 202df485b0c9da4dc292295b7af4c16b79493aa2
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -18,8 +25,8 @@ jobs:
           persist-credentials: false
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          repository: pedromagalhaes/nau-pilot-storefront
-          ref: f6e02596719c8e0c65a3bf4ee0fd7c5500750e70
+          repository: pedromagalhaes/${{ matrix.target }}
+          ref: ${{ matrix.sha }}
           path: storefront
           persist-credentials: false
       - name: Validate the controller and storefront without network access
@@ -27,8 +34,8 @@ jobs:
           docker run --rm --network none --read-only --cap-drop ALL \
             --security-opt no-new-privileges --user node --memory 512m --cpus 1 \
             -v "$PWD/controller:/controller:ro" -v "$PWD/storefront:/storefront:ro" \
-            -w /controller node:24.15.0-bookworm-slim sh -ec '
+            -e TARGET="${{ matrix.target }}" -w /controller node:24.15.0-bookworm-slim sh -ec '
               node scripts/platform-cli.ts validate
               node scripts/platform-cli.ts workflow
-              node scripts/profile-cli.ts nau-pilot-storefront /storefront
+              node scripts/profile-cli.ts "$TARGET" /storefront
             '
