@@ -36,9 +36,26 @@ function validItem(item: Record<string, unknown>) {
   }
 }
 
-class ReservationError extends Error {}
+class ReservationError extends Error {
+  metrics: ContextMetrics
+  constructor(metrics: ContextMetrics) {
+    super('Budget exhausted')
+    this.metrics = metrics
+  }
+}
+
+interface ContextMetrics {
+  requestBytes: number
+  toolOutputBytes: number
+  inputReserveMicroUsd: number
+  outputTokenCap: number
+}
 
 export function codexRequest(body: string, remaining: number) {
+  return prepareRequest(body, remaining).body
+}
+
+function prepareRequest(body: string, remaining: number) {
   const data = JSON.parse(body)
   if (
     data.model !== model ||
@@ -83,8 +100,20 @@ export function codexRequest(body: string, remaining: number) {
   const bytes = Buffer.byteLength(JSON.stringify(request))
   const reserved = (bytes + 4096) * inputPrice
   const limit = Math.min(8192, Math.floor((remaining * million - reserved) / outputPrice))
-  if (!Number.isFinite(limit) || limit < 256) throw new ReservationError('Budget exhausted')
-  return JSON.stringify({ ...request, max_output_tokens: limit })
+  const metrics = {
+    requestBytes: bytes,
+    toolOutputBytes: data.input.reduce(
+      (sum: number, item: Record<string, unknown>) =>
+        item.type === 'function_call_output'
+          ? sum + Buffer.byteLength(JSON.stringify(item.output))
+          : sum,
+      0,
+    ),
+    inputReserveMicroUsd: Math.ceil(reserved),
+    outputTokenCap: Number.isFinite(limit) && limit >= 256 ? limit : 0,
+  }
+  if (!Number.isFinite(limit) || limit < 256) throw new ReservationError(metrics)
+  return { body: JSON.stringify({ ...request, max_output_tokens: limit }), metrics }
 }
 
 const safeReasons = new Set([
@@ -196,11 +225,11 @@ export function createCodexProxy({
       res.writeHead(status, { 'content-type': 'application/json' })
       res.end(JSON.stringify({ error: { message: 'Request refused by NAU' } }))
     }
-    const refuse = (reason: keyof typeof refusals) => {
+    const refuse = (reason: keyof typeof refusals, metrics?: ContextMetrics) => {
       const status = refusals[reason]
       if (!reported.has(reason)) {
         reported.add(reason)
-        log({ refused: reason, httpStatus: status })
+        log({ refused: reason, httpStatus: status, ...metrics })
       }
       reject(status)
     }
@@ -223,7 +252,10 @@ export function createCodexProxy({
         if (size > 1024 * 1024) return refuse('request_too_large')
         chunks.push(chunk)
       }
-      const body = codexRequest(Buffer.concat(chunks).toString('utf8'), maxUsd - spent)
+      const { body, metrics } = prepareRequest(
+        Buffer.concat(chunks).toString('utf8'),
+        maxUsd - spent,
+      )
       timeout = AbortSignal.timeout(180000)
       sent = true
       served++
@@ -257,7 +289,7 @@ export function createCodexProxy({
       const usd = codexCost(stream.toString('utf8'))
       category = 'proxy_error'
       spent += usd
-      log({ model, request: served, usd, spentUsd: spent })
+      log({ model, request: served, usd, spentUsd: spent, ...metrics })
       if (spent > maxUsd) return refuse('budget_limit')
       res.writeHead(200, { 'content-type': 'text/event-stream' })
       res.end(stream)
@@ -274,7 +306,8 @@ export function createCodexProxy({
         })
       }
       if (sent) return reject(502)
-      refuse(error instanceof ReservationError ? 'budget_reservation' : 'invalid_request')
+      if (error instanceof ReservationError) refuse('budget_reservation', error.metrics)
+      else refuse('invalid_request')
     } finally {
       busy = false
     }
