@@ -16,6 +16,7 @@ export function targetPlan(name: string) {
     name,
     repository: platform.organisation + '/' + name,
     ...base,
+    layout: config.layout,
     reviewedTests: layout?.tests,
     ...(layout ? { R0: [], R1: [...layout.paths, ...Object.keys(layout.tests)] } : {}),
   }

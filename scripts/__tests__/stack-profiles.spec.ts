@@ -126,3 +126,19 @@ it('restores the approved baseline without branching on the repository name', ()
   expect(workflow).not.toContain('== nau-web')
   expect(workflow).toContain('BASELINE: ${{ needs.access.outputs.baseline }}')
 })
+
+it('requires the reviewed React catalogue build to include build-only', () => {
+  const { root, write, pkg } = project('react', 'web')
+  const target = { stack: 'react', profile: 'web', layout: 'catalogue-react' }
+  const build = 'run-p type-check "build-only {@}" --'
+  const check = (command: string, inner: string) => {
+    write(
+      'package.json',
+      JSON.stringify({ ...pkg, scripts: { ...pkg.scripts, build: command, 'build-only': inner } }),
+    )
+    return checkProfile(root, target)
+  }
+  expect(check(build, 'vite build').agentCommands).toContain('pnpm build')
+  expect(() => check('vite build', 'vite build')).toThrow('build contract')
+  expect(() => check(build, 'true')).toThrow('build contract')
+})

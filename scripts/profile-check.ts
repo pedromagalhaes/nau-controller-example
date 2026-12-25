@@ -2,7 +2,7 @@ import { lstatSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { readConfig } from './stack-profiles.ts'
 
-type Selection = { stack: string; profile: string }
+type Selection = { stack: string; profile: string; layout?: string }
 
 export function checkProfile(root: string, approved: Selection) {
   function file(path: string) {
@@ -30,6 +30,13 @@ export function checkProfile(root: string, approved: Selection) {
     ![pkg.dependencies, pkg.peerDependencies].some((deps) => typeof deps?.[plan.stack] === 'string')
   )
     throw new Error('Framework dependency missing')
+  if (
+    approved.layout === 'catalogue-react' &&
+    (plan.stack !== 'react' ||
+      pkg.scripts?.build !== 'run-p type-check "build-only {@}" --' ||
+      pkg.scripts?.['build-only'] !== 'vite build')
+  )
+    throw new Error('React catalogue build contract mismatch')
   for (const check of plan.checks) {
     const command = pkg.scripts?.[check]
     if (typeof command !== 'string' || !command.trim()) throw new Error('Missing script: ' + check)

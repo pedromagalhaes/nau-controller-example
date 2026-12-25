@@ -1,0 +1,25 @@
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { expect, it, onTestFinished } from 'vitest'
+import { browserCheck, installBrowserCheck } from '../browser-check.ts'
+
+it('adds a controller-owned test only for the reviewed pair and never overwrites target tests', () => {
+  const root = mkdtempSync(join(tmpdir(), 'browser-check-'))
+  onTestFinished(() => rmSync(root, { recursive: true, force: true }))
+  const target = 'nau-web-example-react'
+  expect(browserCheck('nau-web-example-vue', 'NAU-13')).toBeUndefined()
+  expect(browserCheck(target, 'NAU-130')).toBeUndefined()
+  mkdirSync(join(root, 'e2e'))
+  const install = () => installBrowserCheck(root, target, 'NAU-13')
+  install()
+  expect(readFileSync(join(root, 'e2e/nau-catalogue-hint.spec.ts'), 'utf8')).toContain(
+    'Try Ink pen',
+  )
+  expect(install).toThrow(/EEXIST/)
+  mkdirSync(join(root, 'other'))
+  symlinkSync(join(root, 'e2e'), join(root, 'other/e2e'))
+  expect(() => installBrowserCheck(join(root, 'other'), target, 'NAU-13')).toThrow(
+    'Invalid browser check',
+  )
+})

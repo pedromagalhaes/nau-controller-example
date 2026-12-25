@@ -1,4 +1,5 @@
 // @vitest-environment node
+import { platform } from '../platform.ts'
 import { expect, it } from 'vitest'
 import { deliveryTicket, type JiraIssue } from '../delivery-ticket.ts'
 import { buildPrompt } from '../prompt.ts'
@@ -118,3 +119,22 @@ it.each(['claude-code', 'codex'])(
     }
   },
 )
+
+it('delegates only the reviewed React hint test while keeping target tests read-only', () => {
+  const target = 'nau-web-example-react'
+  const entry = platform.repositories.get(target)
+  try {
+    platform.repositories.set(target, { stack: 'react', profile: 'web', layout: 'catalogue-react' })
+    const ticket = { ...deliveryTicket(issue), requestedTarget: target, id: 'NAU-13' }
+    const prompt = buildPrompt(ticket, 'codex')
+    expect(prompt).toContain('pnpm build runs type-check and build-only')
+    expect(prompt).toContain('Target tests are read-only')
+    expect(prompt).toContain('The search placeholder')
+    expect(prompt).not.toContain('Only these reviewed tests may change:')
+    expect(targetPlan(target).R1).toEqual(['src/App.tsx'])
+    expect(buildPrompt({ ...ticket, id: 'NAU-14' })).not.toContain('The search placeholder')
+  } finally {
+    if (entry) platform.repositories.set(target, entry)
+    else platform.repositories.delete(target)
+  }
+})
