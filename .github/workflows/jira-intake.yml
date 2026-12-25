@@ -1,0 +1,139 @@
+name: Jira intake (read only)
+
+on:
+  workflow_dispatch:
+    inputs:
+      issue_key:
+        description: Jira ticket key
+        required: true
+        type: string
+      mode:
+        description: Preview any status or check the configured approval transition
+        required: true
+        type: choice
+        options:
+          - preview
+          - transition
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: jira-intake-${{ inputs.mode }}-${{ inputs.issue_key }}
+  cancel-in-progress: false
+
+jobs:
+  intake:
+    if: github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      repository: ${{ steps.intake.outputs.repository }}
+      marker: ${{ steps.intake.outputs.marker }}
+      target: ${{ steps.intake.outputs.target }}
+      sha: ${{ steps.intake.outputs.sha }}
+      checks: ${{ steps.profile.outputs.checks }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+      - run: node scripts/platform-cli.ts intake
+      - name: Read and validate Jira ticket
+        id: intake
+        run: node scripts/jira-cli.ts
+        env:
+          JIRA_KEY: ${{ inputs.issue_key }}
+          JIRA_MODE: ${{ inputs.mode }}
+          JIRA_CLOUD_ID: ${{ vars.JIRA_CLOUD_ID }}
+          JIRA_EMAIL: ${{ secrets.JIRA_EMAIL }}
+          JIRA_API_TOKEN: ${{ secrets.JIRA_API_TOKEN }}
+          JIRA_APPROVER_ID: ${{ secrets.JIRA_APPROVER_ID }}
+          GITHUB_TOKEN: ${{ github.token }}
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        if: steps.intake.outputs.marker != ''
+        with:
+          repository: ${{ steps.intake.outputs.repository }}
+          ref: ${{ steps.intake.outputs.sha }}
+          path: profile-input
+          persist-credentials: false
+      - name: Validate the approved stack before recording the dry run
+        id: profile
+        if: steps.intake.outputs.marker != ''
+        env:
+          AGENT_TARGET: ${{ steps.intake.outputs.target }}
+          BASE_SHA: ${{ steps.intake.outputs.sha }}
+        run: node scripts/profile-cli.ts "$AGENT_TARGET" profile-input "$BASE_SHA"
+      - name: Write a content-free receipt
+        if: steps.intake.outputs.marker != ''
+        run: echo prepared > "$RUNNER_TEMP/jira-receipt.txt"
+      - name: Record dry run without ticket content
+        if: steps.intake.outputs.marker != ''
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ steps.intake.outputs.marker }}
+          path: ${{ runner.temp }}/jira-receipt.txt
+          if-no-files-found: error
+          retention-days: 1
+
+  checks:
+    name: Check target baseline ${{ needs.intake.outputs.marker }} ${{ needs.intake.outputs.target }} ${{ needs.intake.outputs.sha }}
+    needs: intake
+    if: inputs.mode == 'transition' && needs.intake.outputs.sha != ''
+    permissions:
+      contents: read
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: work
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          path: pipeline
+          persist-credentials: false
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ${{ needs.intake.outputs.repository }}
+          ref: ${{ needs.intake.outputs.sha }}
+          path: work
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: pipeline/.nvmrc
+          package-manager-cache: false
+
+      - name: Verify the pinned checkout and load the sandbox policy
+        env:
+          BASE_SHA: ${{ needs.intake.outputs.sha }}
+          TARGET: ${{ needs.intake.outputs.target }}
+        run: |
+          test "$(git rev-parse HEAD)" = "$BASE_SHA"
+          node ../pipeline/scripts/gate-cli.ts ../pipeline/policy/policy.json "$RUNNER_TEMP/gate.json" "$TARGET"
+          jq -e '.level == null and .files == []' "$RUNNER_TEMP/gate.json"
+
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          package_json_file: pipeline/package.json
+
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm lint
+      - run: pnpm format:check
+      - run: pnpm type-check
+      - run: pnpm test
+      - if: contains(fromJSON(needs.intake.outputs.checks), 'build')
+        run: pnpm build
+      - if: contains(fromJSON(needs.intake.outputs.checks), 'verify:dist')
+        run: pnpm verify:dist
+      - if: contains(fromJSON(needs.intake.outputs.checks), 'build-only')
+        run: pnpm build-only
+      - if: contains(fromJSON(needs.intake.outputs.checks), 'test:e2e')
+        run: pnpm exec playwright install --with-deps chromium
+      - if: contains(fromJSON(needs.intake.outputs.checks), 'test:e2e')
+        run: pnpm test:e2e --workers=2

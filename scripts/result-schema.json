@@ -1,0 +1,93 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "decision": {
+      "type": "string",
+      "enum": ["implement", "needs_info", "out_of_scope"]
+    },
+    "scopeReason": {
+      "type": "string",
+      "enum": [
+        "none",
+        "wrong_repository",
+        "forbidden_path",
+        "dependency",
+        "external_resource",
+        "deployment",
+        "policy_required_check",
+        "policy_test_integrity",
+        "policy_repository_rule",
+        "type_contract",
+        "locale_contract",
+        "component_api",
+        "test_contract",
+        "policy_conflict"
+      ]
+    },
+    "needsInfoReason": {
+      "type": "string",
+      "enum": [
+        "none",
+        "missing_criteria",
+        "conflicting_criteria",
+        "ambiguous_target",
+        "coverage_unclear",
+        "test_change_required",
+        "data_source",
+        "filter_interaction",
+        "empty_state",
+        "responsive_layout",
+        "localization",
+        "shared_component",
+        "scope_boundary",
+        "missing_reference",
+        "unspecified"
+      ]
+    },
+    "summary": {
+      "type": "string"
+    },
+    "acceptance_criteria": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "changes": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "questions": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "notes": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "not_verified": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    }
+  },
+  "required": [
+    "decision",
+    "scopeReason",
+    "needsInfoReason",
+    "summary",
+    "acceptance_criteria",
+    "changes",
+    "questions",
+    "notes",
+    "not_verified"
+  ]
+}

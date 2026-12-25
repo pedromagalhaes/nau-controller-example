@@ -1,0 +1,27 @@
+version: 1
+github:
+  organisation: example-team
+  controller: delivery-engine
+  defaultBranch: trunk
+  operator: example-maintainer
+  appSlug: example-delivery
+jira:
+  project: APP
+  fromStatus: Backlog
+  triggerStatus: Approved
+  targetField: Application
+  criteriaField: Expected result
+  typeField: Category
+  unknownTarget: Undecided
+agent:
+  default: claude-code
+  allowed: [claude-code]
+budget:
+  perRunUsd: 0.25
+security:
+  humanReview: true
+  automaticMerge: false
+  networkIsolation: true
+repositories:
+  storefront: react/web
+  elements: react/ui

@@ -1,0 +1,40 @@
+version: 1
+github:
+  organisation: pedromagalhaes
+  controller: nau-pilot-controller
+  defaultBranch: main
+  operator: pedromagalhaes
+  appSlug: nau-delivery-agent
+jira:
+  project: NAU
+  targetField: Target repository
+  criteriaField: Acceptance criteria
+  typeField: Request type
+  unknownTarget: Not sure
+workflow:
+  provider: jira
+  profile: advisory
+  approval:
+    from: To Do
+    fromId: 10003
+    to: Ready for AI
+    toId: 10006
+    humanRequired: true
+  transitions:
+    started: In Progress
+    deployed: Ready for QA
+  comments:
+    deployed: false
+  qa:
+    enabled: false
+agent:
+  default: codex
+  allowed: [codex]
+budget:
+  perRunUsd: 0.25
+security:
+  humanReview: true
+  automaticMerge: false
+  networkIsolation: true
+repositories:
+  nau-pilot-storefront: vue/web
