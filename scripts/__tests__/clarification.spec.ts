@@ -56,6 +56,10 @@ it('never interpolates unknown codes or agent text into a public question', () =
 
 it.each([
   ['codex', 'implementation', 'filter_interaction', 'reset'],
+  ['codex', 'implementation', 'missing_attachment', 'unavailable attachment'],
+  ['codex', 'analysis', 'missing_link_detail', 'linked page'],
+  ['codex', 'implementation', 'missing_layout_detail', 'layout detail'],
+  ['codex', 'implementation', 'missing_reference', 'unavailable reference'],
   ['claude-code', 'analysis', 'responsive_layout', 'narrow screen'],
 ])('records a safe %s diagnostic from the trusted runner', (agent, phase, reason, hint) => {
   const root = mkdtempSync(join(tmpdir(), 'nau-clarify-'))

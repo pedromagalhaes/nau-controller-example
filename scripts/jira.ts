@@ -39,7 +39,7 @@ function plainText(value: unknown): string {
   if (!Array.isArray(node.content)) throw new Error('Unsupported Jira rich text')
   return node.content
     .map(plainText)
-    .join(node.type === 'paragraph' || node.type === 'heading' ? '' : '\n')
+    .join(['paragraph', 'heading', 'codeBlock'].includes(String(node.type)) ? '' : '\n')
 }
 
 function lines(text: string) {
@@ -76,7 +76,13 @@ function readDescription(value: unknown, legacy: unknown) {
     const block = typeof raw === 'string' ? { type: 'paragraph' } : object(raw)
     const label = block.type === 'paragraph' || block.type === 'heading'
     const list = block.type === 'bulletList' || block.type === 'orderedList'
-    const text = lines(plainText(raw))
+    const body = plainText(raw)
+    if (block.type === 'codeBlock') {
+      active = false
+      if (body.trim()) context.push(body)
+      continue
+    }
+    const text = lines(body)
     if (!label && !list) active = false
     for (const line of text) {
       if (

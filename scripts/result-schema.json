@@ -44,6 +44,9 @@
         "localization",
         "shared_component",
         "scope_boundary",
+        "missing_attachment",
+        "missing_link_detail",
+        "missing_layout_detail",
         "missing_reference",
         "unspecified"
       ]

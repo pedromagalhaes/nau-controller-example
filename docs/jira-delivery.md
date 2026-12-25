@@ -227,8 +227,17 @@ unchanged behaviour. Never bypass types, tests or repository boundaries.
 | `localization` | The intended wording or translation is unclear. |
 | `shared_component` | The required behaviour may depend on a shared component's API. |
 | `scope_boundary` | A smaller permitted outcome needs to be agreed. |
-| `missing_reference` | Required information is available only in an inaccessible reference. |
+| `missing_attachment` | A required detail exists only in an unavailable attachment. |
+| `missing_link_detail` | A required detail exists only on a linked page. |
+| `missing_layout_detail` | A required layout decision is absent from the example and criteria. |
+| `missing_reference` | Another indispensable reference is unavailable, or a previous run reported the generic code. |
 | `unspecified` | No more specific code is available. |
+
+Both stages use the original description, including inline text mockups.
+An empty image list does not imply a missing requirement. Optional evidence
+that cannot be checked belongs in `not_verified`. If an essential detail is
+missing or contradictory, stop before editing. Never fetch external references.
+The public question is a fixed suggestion, not a quotation from the agent.
 
 Both agents use `none` for inapplicable fields. Conflicting reasons invalidate
 the result. Codex requires both enums from `scripts/result-schema.json`.
