@@ -33,3 +33,14 @@ it('uses the same hint check for the paired Vue and React tickets only', () => {
   expect(browserCheck('nau-web-example-react', 'NAU-14')).toBeUndefined()
   expect(browserCheck('nau-web-example-vue', 'NAU-12')).toBeUndefined()
 })
+
+it('installs the basket scenarios only for the Vue basket ticket', () => {
+  const root = mkdtempSync(join(tmpdir(), 'basket-check-'))
+  onTestFinished(() => rmSync(root, { recursive: true, force: true }))
+  mkdirSync(join(root, 'e2e'))
+  installBrowserCheck(root, 'nau-web-example-vue', 'NAU-15')
+  const spec = readFileSync(join(root, 'e2e/nau-catalogue-basket.spec.ts'), 'utf8')
+  expect(spec).toContain('Decrease Graph paper')
+  expect(spec).toContain('Empty basket')
+  expect(browserCheck('nau-web-example-react', 'NAU-15')).toBeUndefined()
+})
