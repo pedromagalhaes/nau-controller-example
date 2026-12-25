@@ -1,3 +1,4 @@
+import { isRefusal } from '../codex-refusals.ts'
 import { expect, it, vi } from 'vitest'
 import type { AddressInfo } from 'node:net'
 import { codexCost, codexRequest, createCodexProxy } from '../codex-proxy.ts'
@@ -74,21 +75,47 @@ it('reserves uncached mini input and caps output at the remaining budget', () =>
 })
 
 it('distinguishes local refusals without sending data or logging payloads', async () => {
+  const output = 'private tool output €'
+  const sample = JSON.stringify({
+    ...body,
+    input: [...body.input, { type: 'function_call_output', call_id: 'local', output }],
+  })
   const request = vi.fn<typeof fetch>()
   const log = vi.fn<(event: Record<string, unknown>) => void>()
   const proxy = createCodexProxy({ apiKey: 'fixture', maxUsd: 0.001, maxRequests: 4, request, log })
   await new Promise<void>((resolve) => proxy.listen(0, '127.0.0.1', resolve))
   try {
     const url = 'http://127.0.0.1:' + (proxy.address() as AddressInfo).port + '/v1/responses'
-    for (const payload of ['private', 'private', JSON.stringify(body), 'x'.repeat(1048577)]) {
+    for (const payload of ['private', 'private', sample, 'x'.repeat(1048577)]) {
       const response = await fetch(url, { method: 'POST', body: payload })
       expect(response.status).toBe(payload.length > 1048576 ? 413 : 403)
       await response.text()
     }
     expect(request).not.toHaveBeenCalled()
+    const { max_output_tokens: cap, ...payload } = JSON.parse(codexRequest(sample, 1))
+    expect(cap).toBe(8192)
+    const requestBytes = Buffer.byteLength(JSON.stringify(payload))
+    const refusal = log.mock.calls[1]![0]
+    expect(isRefusal(JSON.stringify(refusal))).toBe(true)
+    for (const extra of [
+      { spentUsd: 1 },
+      { outputTokenCap: 256 },
+      { requestBytes: -1 },
+      { toolOutputBytes: 'private' },
+    ])
+      expect(isRefusal(JSON.stringify({ ...refusal, ...extra }))).toBe(false)
     expect(log.mock.calls).toEqual([
       [{ refused: 'invalid_request', httpStatus: 403 }],
-      [{ refused: 'budget_reservation', httpStatus: 403 }],
+      [
+        {
+          refused: 'budget_reservation',
+          httpStatus: 403,
+          requestBytes,
+          toolOutputBytes: Buffer.byteLength(JSON.stringify(output)),
+          inputReserveMicroUsd: Math.ceil((requestBytes + 4096) * 0.75),
+          outputTokenCap: 0,
+        },
+      ],
       [{ refused: 'request_too_large', httpStatus: 413 }],
     ])
   } finally {
@@ -149,6 +176,17 @@ it.each([true, false])(
       )
       expect(await post('/v1/responses')).toBe(429)
       expect(request).toHaveBeenCalledTimes(1)
+      const byteCount = expect.any(Number)
+      expect(log.mock.calls[1]![0]).toMatchObject(
+        complete
+          ? {
+              request: 1,
+              requestBytes: byteCount,
+              toolOutputBytes: 0,
+              outputTokenCap: 8192,
+            }
+          : { stopped: true },
+      )
       expect(JSON.stringify(log.mock.calls)).not.toMatch(/fixture|demo|client/)
     } finally {
       proxy.close()
@@ -252,3 +290,14 @@ async function checkFailure(httpStatus: number | null, payload: string) {
     proxy.close()
   }
 }
+
+it('keeps the minimum output reservation at the observed budget boundary', () => {
+  const remaining = 0.25 - 0.1075896
+  const raw = { ...body, instructions: '' }
+  const { max_output_tokens, ...request } = JSON.parse(codexRequest(JSON.stringify(raw), 1))
+  expect(max_output_tokens).toBe(8192)
+  raw.instructions = 'x'.repeat(184248 - Buffer.byteLength(JSON.stringify(request)))
+  expect(JSON.parse(codexRequest(JSON.stringify(raw), remaining)).max_output_tokens).toBe(256)
+  raw.instructions += 'x'
+  expect(() => codexRequest(JSON.stringify(raw), remaining)).toThrow('Budget exhausted')
+})

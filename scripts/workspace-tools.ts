@@ -6,7 +6,13 @@ const maxFileBytes = 262144
 
 export const tools = [
   ['list', 'List a directory, or . for the project root', 'path'],
-  ['read', 'Read a project text file', 'path'],
+  [
+    'read',
+    'Read 1 to 120 lines inclusive. Use decimal line numbers starting at 1.',
+    'path',
+    'startLine',
+    'endLine',
+  ],
   ['replace_text', 'Replace one unique literal in an existing file', 'path', 'before', 'after'],
   ['write', 'Write a complete project text file', 'path', 'content'],
   ['check', 'Run one approved pnpm command exactly as provided', 'command'],
@@ -20,6 +26,41 @@ export const tools = [
     additionalProperties: false,
   },
 }))
+
+function readLines(source: string, args: Record<string, string>) {
+  const { startLine = '1', endLine = '120' } = args
+  for (const value of [startLine, endLine]) {
+    if (typeof value !== 'string' || !/^[1-9][0-9]{0,5}$/.test(value))
+      throw new Error('Invalid line number')
+  }
+  const start = Number(startLine)
+  const end = Number(endLine)
+  if (end < start || end - start >= 120) throw new Error('Invalid line range')
+  const lines = source.split('\n')
+  if (start > lines.length) return '[End of file]'
+  let text = ''
+  let index = start - 1
+  for (; index < Math.min(end, lines.length); index++) {
+    const line = lines[index] + (index + 1 < lines.length ? '\n' : '')
+    if (Buffer.byteLength(text + line) > 8192) break
+    text += line
+  }
+  if (index === start - 1) return '[Line exceeds 8192 bytes]'
+  return index < lines.length ? text + '[Continue at line ' + (index + 1) + ']' : text
+}
+
+export function checkSummary(status: number | null, stdout: string, stderr: string) {
+  if (status === 0) return JSON.stringify({ status })
+  const output = (stdout + '\n' + stderr).trim()
+  if (output.length <= 2048) return JSON.stringify({ status, output })
+  const match = /\b(?:error|fail(?:ed)?|assertionerror|expected)\b/i.exec(output)
+  const start = Math.max(0, (match?.index ?? 0) - 160)
+  const excerpt =
+    start >= output.length - 2048
+      ? output.slice(-2048)
+      : output.slice(start, start + 1400) + '\n[...]\n' + output.slice(-600)
+  return JSON.stringify({ status, output: excerpt, truncated: true })
+}
 
 export function runTool(
   root: string,
@@ -38,10 +79,7 @@ export function runTool(
       maxBuffer: 1024 * 1024,
     })
     if (result.error) throw result.error
-    return JSON.stringify({
-      status: result.status,
-      output: (result.stdout + result.stderr).slice(-16000),
-    })
+    return checkSummary(result.status, result.stdout, result.stderr)
   }
   const parts = name === 'list' && args.path === '.' ? [] : args.path?.split('/')
   if (
@@ -103,7 +141,8 @@ export function runTool(
     writeFileSync(path, result)
     return 'Replaced'
   }
-  if (name === 'read' && stat && stat.size <= maxFileBytes) return readFileSync(path, 'utf8')
+  if (name === 'read' && stat && stat.size <= maxFileBytes)
+    return readLines(readFileSync(path, 'utf8'), args)
   if (
     name === 'write' &&
     typeof args.content === 'string' &&
