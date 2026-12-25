@@ -1,0 +1,31 @@
+{
+  "stacks": {
+    "vue": {
+      "webBuild": "build-only",
+      "webPaths": ["src/App.vue", "src/composables/**"],
+      "corePaths": ["src/composables/**"]
+    },
+    "react": {
+      "webBuild": "build",
+      "webPaths": ["src/App.tsx", "src/hooks/**"],
+      "corePaths": ["src/hooks/**"]
+    }
+  },
+  "profiles": {
+    "web": {
+      "baseOnlyPaths": ["e2e", "playwright.config.ts"],
+      "R0": ["src/i18n/en.json", "src/i18n/pt.json"],
+      "R1": ["src/components/**", "src/pages/**", "e2e/**"]
+    },
+    "ui": {
+      "baseOnlyPaths": [],
+      "R0": ["src/theme/tokens.css"],
+      "R1": ["src/components/**", "src/theme/**", "src/__tests__/**"]
+    },
+    "core": {
+      "baseOnlyPaths": [],
+      "R0": [],
+      "R1": ["src/utils/**", "src/models/**", "src/fixtures/**", "src/__tests__/**"]
+    }
+  }
+}

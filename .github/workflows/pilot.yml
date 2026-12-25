@@ -1,0 +1,34 @@
+name: Offline Vue pilot
+on:
+  push:
+    branches: [feat/jira-pilot]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          path: controller
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: pedromagalhaes/nau-pilot-storefront
+          ref: f6e02596719c8e0c65a3bf4ee0fd7c5500750e70
+          path: storefront
+          persist-credentials: false
+      - name: Validate the controller and storefront without network access
+        run: |
+          docker run --rm --network none --read-only --cap-drop ALL \
+            --security-opt no-new-privileges --user node --memory 512m --cpus 1 \
+            -v "$PWD/controller:/controller:ro" -v "$PWD/storefront:/storefront:ro" \
+            -w /controller node:24.15.0-bookworm-slim sh -ec '
+              node scripts/platform-cli.ts validate
+              node scripts/platform-cli.ts workflow
+              node scripts/profile-cli.ts nau-pilot-storefront /storefront
+            '

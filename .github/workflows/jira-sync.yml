@@ -1,0 +1,55 @@
+name: Jira delivery sync
+on:
+  workflow_dispatch:
+    inputs:
+      issue_key:
+        description: Approved Jira issue key
+        required: true
+        type: string
+      delivery_run:
+        description: Original run ID or manual-qa/ID (empty for connection tests)
+        required: false
+        type: string
+      mode:
+        type: choice
+        options: [preview, apply, check-account, test-comment]
+        required: true
+        default: preview
+      confirmation:
+        description: Use ISSUE-123:RUN-1:event for apply or ISSUE-123:test-comment for the demo
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: jira-sync-${{ inputs.issue_key }}
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    if: github.actor == github.repository_owner && github.ref == format('refs/heads/{0}', github.event.repository.default_branch) && github.run_attempt == 1
+    environment: jira-sync
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false
+      - name: Reconcile verified delivery
+        env:
+          SYNC_MODE: ${{ inputs.mode }}
+          SYNC_CONFIRMATION: ${{ inputs.confirmation }}
+          JIRA_KEY: ${{ inputs.issue_key }}
+          DELIVERY_RUN: ${{ inputs.delivery_run }}
+          JIRA_CLOUD_ID: ${{ vars.JIRA_CLOUD_ID }}
+          JIRA_APPROVER_ID: ${{ secrets.JIRA_APPROVER_ID }}
+          JIRA_SYNC_ACCOUNT_ID: ${{ secrets.JIRA_SYNC_ACCOUNT_ID }}
+          JIRA_SYNC_EMAIL: ${{ secrets.JIRA_SYNC_EMAIL }}
+          JIRA_SYNC_TOKEN: ${{ secrets.JIRA_SYNC_TOKEN }}
+        run: node scripts/jira-sync-cli.ts

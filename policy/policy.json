@@ -1,0 +1,102 @@
+{
+  "version": 1,
+  "forbidden": {
+    "paths": [
+      "src/services/**",
+      "src/config/**",
+      ".github/**",
+      "scripts/**",
+      "policy/**",
+      "AGENTS.md",
+      "docs/**",
+      "package.json",
+      "pnpm-lock.yaml",
+      "vite.config.ts",
+      "vitest.config.ts",
+      "playwright.config.ts",
+      "eslint.config.ts",
+      ".oxlintrc.json",
+      "tsconfig*.json",
+      ".nvmrc"
+    ],
+    "result": "R3"
+  },
+  "externalResources": {
+    "description": "Any added line that loads or embeds a resource from another origin",
+    "addedLinePatterns": [
+      "<script[^>]*\\ssrc\\s*=\\s*[\"']?(https?:)?//",
+      "<iframe\\b",
+      "<link[^>]*\\shref\\s*=\\s*[\"']?(https?:)?//",
+      "@import\\s+(url\\()?[\"']?(https?:)?//",
+      "url\\(\\s*[\"']?(https?:)?//",
+      "\\bimport\\s*\\(\\s*[\"'](https?:)?//",
+      "\\b(fetch|sendBeacon|XMLHttpRequest|WebSocket|EventSource)\\b",
+      "\\bdocument\\.(write|createElement\\s*\\(\\s*[\"']script)",
+      "\\b(src|srcset|poster|action|formaction|data|background)\\s*=\\s*[\"'`]{0,2}[^\"'`>]*?(https?:)?//",
+      "\\bnew\\s+Image\\s*\\(",
+      "\\b(window|document|self|top|parent)\\.location(\\.href)?\\s*=(?!=)",
+      "^\\s*location(\\.href)?\\s*=(?!=)",
+      "\\blocation\\.(assign|replace)\\s*\\(",
+      "\\bwindow\\.open\\s*\\(",
+      "\\b(javascript|vbscript):",
+      "\\bdata:text/html"
+    ],
+    "allowedOrigins": [],
+    "result": "R3"
+  },
+  "protectedLines": {
+    "description": "Added or removed lines that change a security control",
+    "patterns": [
+      "Content-Security-Policy",
+      "http-equiv"
+    ],
+    "result": "R3"
+  },
+  "specialFiles": {
+    "description": "Symlinks and submodules can point outside the repository",
+    "modes": [
+      "120000",
+      "160000"
+    ],
+    "result": "R3"
+  },
+  "limits": {
+    "maxFilesChanged": 5,
+    "maxLinesChanged": 150,
+    "result": "R2"
+  },
+  "weakenedTests": {
+    "patterns": [
+      "\\.skip\\(",
+      "\\.only\\(",
+      "\\.todo\\(",
+      "\\.(skipIf|runIf|fails)\\(",
+      "\\bx(it|describe|test)\\s*\\(",
+      "eslint-disable",
+      "oxlint-disable",
+      "@ts-ignore",
+      "@ts-expect-error",
+      "@ts-nocheck"
+    ],
+    "deletedTestFiles": true,
+    "removedAssertions": true,
+    "snapshotChanges": "src/**/__snapshots__/**",
+    "result": "R2"
+  },
+  "levels": {
+    "R0": {
+      "paths": [],
+      "approval": "requester"
+    },
+    "R1": {
+      "paths": [],
+      "approval": "requester+developer"
+    },
+    "R2": {
+      "approval": "developer-triage"
+    },
+    "R3": {
+      "approval": "blocked"
+    }
+  }
+}
