@@ -1,7 +1,7 @@
 import { isRefusal } from '../codex-refusals.ts'
 import { expect, it, vi } from 'vitest'
 import type { AddressInfo } from 'node:net'
-import { codexCost, codexRequest, createCodexProxy } from '../codex-proxy.ts'
+import { codexCost, codexRequest, codexReservation, createCodexProxy } from '../codex-proxy.ts'
 
 const body = {
   model: 'gpt-5.4-mini',
@@ -53,6 +53,86 @@ it('reconstructs the request with only approved local functions', () => {
     { input: [{ type: 'message', content: [{ type: 'input_image' }] }] },
   ]) {
     expect(() => codexRequest(JSON.stringify({ ...body, ...extra }), 1)).toThrow('Invalid Codex')
+  }
+})
+
+function exchange(id: number, name = 'read', output = 'private'.repeat(100), args = '{}') {
+  const call_id = String(id)
+  return [
+    { type: 'reasoning', encrypted_content: 'opaque'.repeat(800) + id },
+    { type: 'function_call', namespace: 'mcp__nau', name, arguments: args, call_id },
+    { type: 'function_call_output', call_id, output },
+  ]
+}
+
+function history(...calls: ReturnType<typeof exchange>[]) {
+  return JSON.stringify({ ...body, input: [...body.input, ...calls.flat()] })
+}
+
+it('retains the ticket, both recent reasoning items and the last exact read', () => {
+  const raw = history(exchange(1), exchange(2), exchange(3, 'list'))
+  const data = JSON.parse(codexRequest(raw, 0.25))
+  expect(data.input[0]).toEqual(body.input[0])
+  expect(data.input[1].call_id).toBe('1')
+  expect(data.input[2].output).toContain('Identical result')
+  expect(data.input.slice(3)).toEqual([...exchange(2), ...exchange(3, 'list')])
+  expect(data.tool_choice).toBeUndefined()
+  expect(() => codexRequest(history(exchange(1, 'shell'), exchange(2), exchange(3)), 1)).toThrow(
+    'Invalid Codex',
+  )
+})
+
+it('keeps different results and does not deduplicate across edits or checks', () => {
+  for (const name of ['write', 'replace_text', 'check']) {
+    const raw = history(exchange(1), exchange(2, name), exchange(3), exchange(4, 'read', 'changed'))
+    const data = JSON.parse(codexRequest(raw, 1))
+    expect(
+      data.input.filter((item: { type: string }) => item.type === 'function_call_output'),
+    ).toEqual(
+      JSON.parse(raw).input.filter(
+        (item: { type: string }) => item.type === 'function_call_output',
+      ),
+    )
+    expect(data.tool_choice).toBeUndefined()
+  }
+})
+
+it('reserves working headroom and uses a tool-free final turn only when needed', () => {
+  const raw = history(exchange(1))
+  const { max_output_tokens, ...request } = JSON.parse(codexRequest(raw, 1))
+  expect(max_output_tokens).toBe(8192)
+  const input = (Buffer.byteLength(JSON.stringify(request)) + 4096) * 0.75
+  const budget = (input * 2 + 16384 * 0.75 + (2048 + 1500) * 4.5) / 1e6
+  expect(JSON.parse(codexRequest(raw, budget)).max_output_tokens).toBe(1500)
+  const remaining = (input + 10000) / 1e6
+  const { max_output_tokens: cap, ...final } = JSON.parse(codexRequest(raw, remaining))
+  expect(final.tool_choice).toBe('none')
+  expect(codexReservation(JSON.stringify(final), cap)).toBeLessThanOrEqual(remaining)
+  expect(() => codexRequest(raw, 0.001)).toThrow('Budget exhausted')
+})
+
+it('bounds repeated cycles and stops the proxy after the final response', async () => {
+  const raw = history(...Array.from({ length: 6 }, (_, i) => exchange(i, i % 2 ? 'read' : 'list')))
+  const request = vi.fn<typeof fetch>().mockResolvedValue(new Response(event))
+  const log = vi.fn<(event: Record<string, unknown>) => void>()
+  const proxy = createCodexProxy({ apiKey: 'fixture', maxUsd: 0.25, maxRequests: 10, request, log })
+  await new Promise<void>((resolve) => proxy.listen(0, '127.0.0.1', resolve))
+  try {
+    const post = () =>
+      fetch('http://127.0.0.1:' + (proxy.address() as AddressInfo).port + '/v1/responses', {
+        method: 'POST',
+        body: raw,
+      })
+    expect((await post()).status).toBe(200)
+    expect(JSON.parse(String(request.mock.calls[0]![1]!.body)).tool_choice).toBe('none')
+    expect((await post()).status).toBe(429)
+    expect(request).toHaveBeenCalledTimes(1)
+    expect(log).toHaveBeenCalledWith(
+      expect.objectContaining({ finalReason: 'no_progress', repeatedReads: 4 }),
+    )
+    expect(JSON.stringify(log.mock.calls)).not.toMatch(/private|opaque|fixture/)
+  } finally {
+    proxy.close()
   }
 })
 
