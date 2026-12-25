@@ -1,3 +1,4 @@
+import { ticketPreflight } from './ticket-preflight.ts'
 import { manualQA, requireManualTicket } from './manual-qa.ts'
 import { publicBlockRules } from './gate.ts'
 import { approvalValue, defaultAgent } from './agent-profiles.ts'
@@ -70,6 +71,10 @@ export function authorize(
     : approvalValue(ticket.key, changeId, target, agent)
   if (change.id !== changeId || ticket.requestedTarget !== plan.name || enabled !== expected)
     throw new Error('Delivery approval mismatch')
+  if (!manual) {
+    const restriction = ticketPreflight(ticket)
+    if (restriction) throw new Error('AI delivery blocked before spending: ' + restriction)
+  }
   return {
     plan,
     analysis: manual ? '' : analysisPrompt(deliveryTicket(ticket)),

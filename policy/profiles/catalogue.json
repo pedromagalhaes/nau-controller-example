@@ -1,0 +1,13 @@
+{
+  "paths": ["src/App.vue"],
+  "tests": {
+    "src/__tests__/App.spec.ts": {
+      "before": "bcbe1e9552a8111f6dc83a254cd962aa320a2f9e",
+      "after": "0b9cd29440e67ecb8086b8bba2cea9a888b988dd"
+    },
+    "e2e/catalogue.spec.ts": {
+      "before": "ff8135ae0fedd71f1b58365f134158fd18d59964",
+      "after": "3b8595bf4dbd0c22144b2b782288f49819a87654"
+    }
+  }
+}

@@ -37,4 +37,4 @@ security:
   automaticMerge: false
   networkIsolation: true
 repositories:
-  nau-pilot-storefront: vue/web
+  nau-pilot-storefront: vue/web@catalogue

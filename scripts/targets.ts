@@ -1,3 +1,4 @@
+import { loadRepositoryProfile } from './repository-profile.ts'
 import { stackProfile } from './stack-profiles.ts'
 import { platform } from './platform.ts'
 import type { Policy } from './gate.ts'
@@ -9,10 +10,14 @@ export function isTarget(value: unknown): value is string {
 export function targetPlan(name: string) {
   const config = platform.repositories.get(name)
   if (!config) throw new Error('Unknown target repository')
+  const base = stackProfile(config.stack, config.profile)
+  const layout = config.layout ? loadRepositoryProfile(config.layout, base.R1) : null
   return {
     name,
     repository: platform.organisation + '/' + name,
-    ...stackProfile(config.stack, config.profile),
+    ...base,
+    reviewedTests: layout?.tests,
+    ...(layout ? { R0: [], R1: [...layout.paths, ...Object.keys(layout.tests)] } : {}),
   }
 }
 
@@ -22,6 +27,10 @@ export function targetPolicy(name: string, shared: Policy): Policy {
     ...shared,
     contentLinks: undefined,
     forbidUnlisted: true,
+    reviewedTests: config.reviewedTests,
+    weakenedTests: config.reviewedTests
+      ? { ...shared.weakenedTests, result: 'R3' }
+      : shared.weakenedTests,
     forbidden: {
       result: 'R3',
       paths: [

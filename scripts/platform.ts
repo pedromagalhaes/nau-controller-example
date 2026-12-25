@@ -91,7 +91,7 @@ export function parsePlatform(source: string) {
   take('security.humanReview', /^true$/)
   take('security.automaticMerge', /^false$/)
   take('security.networkIsolation', /^true$/)
-  const repositories = new Map<string, { stack: string; profile: string }>()
+  const repositories = new Map<string, { stack: string; profile: string; layout?: string }>()
   for (const [name] of workflow.deployments) {
     if (!entries.has('repositories.' + name)) invalid()
   }
@@ -102,12 +102,14 @@ export function parsePlatform(source: string) {
       !key.startsWith('repositories.') ||
       !repo.test(name) ||
       names.has(name.toLowerCase()) ||
-      !/^(vue|react)\/(web|ui|core)$/.test(value)
+      !/^(vue|react)\/(web|ui|core)(?:@[a-z][a-z0-9-]{0,62})?$/.test(value)
     )
       invalid()
     names.add(name.toLowerCase())
-    const [stack, profile] = value.split('/')
-    repositories.set(name, { stack: stack!, profile: profile! })
+    const [selection, layout] = value.split('@')
+    const [stack, profile] = selection!.split('/')
+    if (layout && profile !== 'web') invalid()
+    repositories.set(name, { stack: stack!, profile: profile!, ...(layout ? { layout } : {}) })
   }
   if (!repositories.size) invalid()
   return {

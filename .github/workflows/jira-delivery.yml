@@ -343,6 +343,10 @@ jobs:
           artifact-ids: ${{ needs.agent.outputs.artifact }}
           merge-multiple: true
           path: ${{ runner.temp }}/patch
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version-file: pipeline/.nvmrc
+          package-manager-cache: false
       - name: Verify gated tree and restore baseline browser tests
         env:
           BASE_SHA: ${{ needs.access.outputs.sha }}
@@ -357,14 +361,11 @@ jobs:
           if [[ -n "$paths" ]]; then
             mapfile -t files <<< "$paths"
             git restore --source="$BASE_SHA" --staged --worktree -- "${files[@]}"
+            node ../pipeline/scripts/reviewed-baseline.ts
           fi
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115
         with:
           package_json_file: pipeline/package.json
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
-        with:
-          node-version-file: pipeline/.nvmrc
-          package-manager-cache: false
       - run: pnpm install --frozen-lockfile
       - id: lint
         run: pnpm lint

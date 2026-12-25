@@ -10,6 +10,14 @@ const approved = targetPlan(target)
 if (sha !== undefined) {
   const head = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: root, encoding: 'utf8' }).trim()
   if (!/^[a-f0-9]{40}$/.test(sha) || head !== sha) throw new Error('Target revision mismatch')
+  for (const [path, pair] of Object.entries(approved.reviewedTests ?? {})) {
+    const entry = execFileSync('git', ['ls-tree', 'HEAD', '--', path], {
+      cwd: root,
+      encoding: 'utf8',
+    })
+    if (![pair.before, pair.after].some((id) => entry === '100644 blob ' + id + '\t' + path + '\n'))
+      throw new Error('reviewed_test_revision_mismatch')
+  }
 }
 const plan = checkProfile(root, approved)
 const requested = process.env.REQUESTED_AGENT ?? 'project'

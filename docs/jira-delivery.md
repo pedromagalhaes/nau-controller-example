@@ -299,3 +299,20 @@ Use only public demo content. The proposed change is defined in
 The controller keeps these records in `manual-qa/` on `run-log` with zero
 model cost and a null model. They stay outside the AI run history. The
 approved ticket and checked deployment are mandatory even for a preview.
+
+## Restrictions before model use
+
+Read-only intake can report `ticket_validation_only` or
+`ticket_delivery_prohibited`. Delivery checks the title, description and
+acceptance criteria before claiming approval or calling a model. It recognises
+specific English and Portuguese phrases such as "validation only" and "sem
+implementação". This check cannot interpret every restriction. Human approval
+and all repository checks remain mandatory. If scope changes, update the ticket
+and obtain fresh approval for the revised request.
+
+For a scope refusal, inspect `scopePhase` (analysis or implementation) and
+`scopeReason`. The agent can distinguish `policy_unlisted_test`,
+`policy_baseline_test` and `policy_project_instruction` from the general
+`policy_repository_rule`. These codes describe the agent's decision. Confirm
+actual policy enforcement separately against the gate result. Keep free-form
+ticket text and agent explanations out of public diagnostics.
