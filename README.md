@@ -1,18 +1,10 @@
 # NAU example controller
 
-A separate installation based on the [NAU engine](https://github.com/pedromagalhaes/ai-delivery-sandbox/tree/f3f66d37c67cdcf75490e914b1b75bfdabe9eced) for the fictional Fern Stationery catalogue in [Vue](https://github.com/pedromagalhaes/nau-web-example-vue) and [React](https://github.com/pedromagalhaes/nau-web-example-react). The upstream documentation describes the full platform. This pilot adds a reviewed catalogue layout to the linked revision. Read-only intake and baseline checks run without a model. It does not publish Pages or post Jira comments.
+The Vue and React catalogues use one [pinned engine](https://github.com/pedromagalhaes/ai-delivery-sandbox/tree/7b666059a4ed5fe63c97c18f8f669350fa929907). This installation owns the Jira and repository mappings in nau.platform.yml, the file layouts in policy/profiles and the reviewed browser scenarios in policy/browser. The engine owns execution, risk rules and publication.
 
-With Node 24.15.0, check out both storefronts alongside this repository and run:
+## Verify an update
 
-```sh
-node scripts/platform-cli.ts validate
-node scripts/platform-cli.ts workflow
-node scripts/profile-cli.ts nau-web-example-vue ../nau-web-example-vue
-node scripts/profile-cli.ts nau-web-example-react ../nau-web-example-react
-```
-
-Use Jira intake in preview mode before any human approval. Transition mode requires a fresh approval from the configured reviewer. It checks the pinned storefront revision. Model delivery requires separate explicit approval and a ticket permitting implementation. The pilot caps each run at USD 0.25 and requires human review before merge.
-
-## Validation scope
-
-The matrix checks each pinned example in an offline Docker container. The full upstream regression suite also runs on pull requests. Regression tests run their command-line tools against the reference fixture. The installed platform is validated separately against each storefront. React edits are limited to `src/App.tsx`. Before live use, match the Jira target options to the repository names and verify GitHub App access.
+1. Review the engine commit and regenerate the six callers together. Pin the offline catalogue workflow to the same commit. Keep the two storefront revisions under review.
+2. Run PR checks and the offline Vue and React profile checks. Require both the existing regression check and Owner approval. Never store credentials here.
+3. Use Jira intake in preview mode. Transition mode verifies a fresh human approval and baseline. Neither requires a model. Jira writes are disabled.
+4. Only for a separately authorised public delivery, run the pinned engine's scripts/start-delivery.ts from this clean controller checkout with --controller before the usual confirmation arguments. The maximum is USD 0.25 per run. Review each resulting PR manually.

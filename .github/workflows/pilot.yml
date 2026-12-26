@@ -21,6 +21,12 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
+          repository: pedromagalhaes/ai-delivery-sandbox
+          ref: 7b666059a4ed5fe63c97c18f8f669350fa929907
+          path: engine
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
           path: controller
           persist-credentials: false
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
@@ -33,7 +39,11 @@ jobs:
         run: |
           docker run --rm --network none --read-only --cap-drop ALL \
             --security-opt no-new-privileges --user node --memory 512m --cpus 1 \
-            -v "$PWD/controller:/controller:ro" -v "$PWD/storefront:/storefront:ro" \
+            -v "$PWD/engine/.nvmrc:/controller/.nvmrc:ro" -v "$PWD/engine/package.json:/controller/package.json:ro" -v "$PWD/engine/scripts:/controller/scripts:ro" \
+            -v "$PWD/engine/policy/stack-profiles.json:/controller/policy/stack-profiles.json:ro" \
+            -v "$PWD/controller/nau.platform.yml:/controller/nau.platform.yml:ro" \
+            -v "$PWD/controller/policy/profiles:/controller/policy/profiles:ro" \
+            -v "$PWD/controller/policy/browser/checks.json:/controller/policy/browser/checks.json:ro" -v "$PWD/storefront:/storefront:ro" \
             -e TARGET="${{ matrix.target }}" -w /controller node:24.15.0-bookworm-slim sh -ec '
               node scripts/platform-cli.ts validate
               node scripts/platform-cli.ts workflow

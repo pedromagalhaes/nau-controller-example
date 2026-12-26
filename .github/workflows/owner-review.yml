@@ -16,17 +16,27 @@ concurrency:
 
 jobs:
   verify:
+    if: github.event.repository.is_template != true
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          ref: ${{ github.event.repository.default_branch }}
+          path: controller-input
           persist-credentials: false
-          sparse-checkout: scripts
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: pedromagalhaes/ai-delivery-sandbox
+          ref: 7b666059a4ed5fe63c97c18f8f669350fa929907
+          path: pipeline
+          persist-credentials: false
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
         with:
-          node-version-file: .nvmrc
+          node-version-file: pipeline/.nvmrc
           package-manager-cache: false
-      - run: node scripts/owner-review.ts
+      - run: node pipeline/scripts/controller.ts review
+        env:
+          ENGINE_SHA: 7b666059a4ed5fe63c97c18f8f669350fa929907
+      - run: node pipeline/scripts/platform-cli.ts validate
+      - run: node pipeline/scripts/owner-review.ts
         env:
           GH_TOKEN: ${{ github.token }}
