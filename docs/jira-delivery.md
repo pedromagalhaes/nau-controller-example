@@ -76,6 +76,31 @@ not establish the cause. Private targets remain unsupported.
 
 ## Authorize one paid attempt
 
+### Start validation and delivery together
+
+After the human Jira transition, the configured operator can start a single
+public Codex delivery from the controller root with Node and GitHub CLI.
+Review the ticket and target first. The last argument explicitly confirms
+the public scope and paid delivery. Use the exact configured USD ceiling
+with two decimals. Run only from a trusted checkout matching the default branch.
+
+```sh
+node scripts/start-delivery.ts KEY-123 target-repo gpt-5.4-mini 0.25 --confirm-public-delivery
+```
+
+Keep the process running. It monitors the exact intake run every five seconds,
+checks the receipt and baseline, creates the temporary authorization without
+overwriting an existing one and dispatches once. The existing workflow still
+checks the actor, revision, 15-minute window and single-use claim. Jira alone
+cannot trigger spending. No workflow permissions change.
+
+The command waits for delivery and removes its matching authorization on exit
+from the delivery step. If interrupted or a network request fails, inspect the
+run and approval variable before retrying. Never reuse a claimed approval.
+Check the run record for the actual outcome even when the workflow succeeded.
+
+### Separate manual steps
+
 Leave the sandbox Actions variable `JIRA_DELIVERY_APPROVAL` unset for access
 checks. The following steps are only for an explicitly approved paid run.
 
