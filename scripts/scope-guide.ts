@@ -15,4 +15,31 @@ Use needs_info for a missing product decision. Only if an unavoidable policy res
 - locale_contract if required translations cannot be provided within scope.
 - component_api if a required shared component API change is outside scope.
 - test_contract if a behavioural expectation must change in a protected test. Use policy_test_integrity for requests to weaken tests.
-Size alone is never policy_conflict. Use policy_conflict only when no specific code applies.`
+Size alone is never a policy violation. Cite the applicable rule in notes without quoting repository content.`
+
+const instructions = new Map([
+  ['policy_required_check', 'Do not bypass required checks'],
+  ['policy_test_integrity', 'Do not weaken tests'],
+  ['policy_fictional_data', 'Use fictional data only'],
+  ['policy_local_execution', 'Required local check conflicts with controller-only execution'],
+  ['policy_test_authoring', 'Required test edit conflicts with read-only tests'],
+  ['policy_unlisted_test', 'Run only checks in the approved profile'],
+  ['policy_baseline_test', 'Preserve baseline browser assertions'],
+  ['policy_protected_config', 'Keep protected configuration unchanged'],
+  ['policy_network', 'Do not access the network'],
+  ['forbidden_path', 'Edit only permitted paths'],
+  ['wrong_repository', 'Stay within the selected repository'],
+  ['deployment', 'Do not deploy'],
+  ['dependency', 'Do not change dependencies'],
+  ['external_resource', 'Do not add external resources'],
+  ['test_contract', 'Preserve protected test expectations'],
+  ['type_contract', 'Respect protected types'],
+  ['locale_contract', 'Preserve the translation contract'],
+  ['component_api', 'Respect the shared component API'],
+])
+
+export function scopeInstruction(reason: unknown) {
+  return typeof reason === 'string' && instructions.has(reason)
+    ? instructions.get(reason)!
+    : 'Unspecified'
+}

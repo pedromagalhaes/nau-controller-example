@@ -1,5 +1,13 @@
 import schema from './result-schema.json' with { type: 'json' }
 
+// Earlier run records can still be read without offering these choices to the model.
+export const readableScopeReasons = [
+  ...schema.properties.scopeReason.enum,
+  'policy_repository_rule',
+  'policy_conflict',
+  'policy_project_instruction',
+]
+
 export function publicReasons(decision: string, scopeReason: unknown, needsInfoReason: unknown) {
   if (decision !== 'out_of_scope' && scopeReason !== undefined && scopeReason !== 'none')
     throw new Error('Inconsistent scope reason')
@@ -8,7 +16,7 @@ export function publicReasons(decision: string, scopeReason: unknown, needsInfoR
   const bounded = (value: unknown, allowed: string[]) =>
     typeof value === 'string' && value !== 'none' && allowed.includes(value) ? value : 'unspecified'
   if (decision === 'out_of_scope')
-    return { scopeReason: bounded(scopeReason, schema.properties.scopeReason.enum) }
+    return { scopeReason: bounded(scopeReason, readableScopeReasons) }
   if (decision === 'needs_info')
     return { needsInfoReason: bounded(needsInfoReason, schema.properties.needsInfoReason.enum) }
   return {}

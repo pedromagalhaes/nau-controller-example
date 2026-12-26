@@ -17,17 +17,17 @@
         "deployment",
         "policy_required_check",
         "policy_test_integrity",
-        "policy_repository_rule",
+        "policy_fictional_data",
         "policy_local_execution",
         "policy_test_authoring",
         "policy_unlisted_test",
         "policy_baseline_test",
-        "policy_project_instruction",
+        "policy_protected_config",
+        "policy_network",
         "type_contract",
         "locale_contract",
         "component_api",
-        "test_contract",
-        "policy_conflict"
+        "test_contract"
       ]
     },
     "needsInfoReason": {
