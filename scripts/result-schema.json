@@ -18,6 +18,8 @@
         "policy_required_check",
         "policy_test_integrity",
         "policy_repository_rule",
+        "policy_local_execution",
+        "policy_test_authoring",
         "policy_unlisted_test",
         "policy_baseline_test",
         "policy_project_instruction",
