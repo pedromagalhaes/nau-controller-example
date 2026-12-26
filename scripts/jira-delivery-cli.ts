@@ -1,3 +1,4 @@
+import { scopeInstruction } from './scope-guide.ts'
 import { manualQA } from './manual-qa.ts'
 import { deliveryEvent, deliveryEvents } from './delivery-events.ts'
 import { awaitBaseline } from './baseline.ts'
@@ -137,7 +138,8 @@ if (mode === 'pin') {
     const scopePhase = implementationStarted ? 'implementation' : 'analysis'
     const patch = lstatSync(temp + '/agent-output/changes.patch', { throwIfNoEntry: false })
     const scopePatch = !patch?.isFile() ? 'unknown' : patch.size > 0 ? 'present' : 'empty'
-    Object.assign(metadata, { scopePhase, scopePatch })
+    const instruction = scopeInstruction(metadata.scopeReason)
+    Object.assign(metadata, { scopePhase, scopePatch, scopeInstruction: instruction })
     const message =
       'Agent scope decision: ' +
       scopePhase +
@@ -145,7 +147,8 @@ if (mode === 'pin') {
       (metadata.scopeReason ?? 'unspecified') +
       '. Patch: ' +
       scopePatch +
-      '. Gate skipped. No patch uploaded.'
+      '. Gate skipped. No patch uploaded. Reported instruction: ' +
+      instruction
     console.log(message)
     if (process.env.GITHUB_STEP_SUMMARY)
       appendFileSync(process.env.GITHUB_STEP_SUMMARY, message + '\n')

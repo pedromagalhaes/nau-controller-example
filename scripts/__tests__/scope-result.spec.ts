@@ -67,3 +67,21 @@ it.each([
     }
   },
 )
+
+it('assigns a safe instruction to each current refusal without offering generic conflicts', async () => {
+  const { scopeInstruction } = await import('../scope-guide.ts')
+  const { analysisSchema } = await import('../requirements.ts')
+  const reasons = analysisSchema.properties.scopeReason.enum
+  for (const reason of reasons.filter((code) => code !== 'none'))
+    expect(scopeInstruction(reason)).not.toBe('Unspecified')
+  for (const legacy of [
+    'policy_conflict',
+    'policy_repository_rule',
+    'policy_project_instruction',
+    'private',
+    '__proto__',
+  ]) {
+    expect(reasons).not.toContain(legacy)
+    expect(scopeInstruction(legacy)).toBe('Unspecified')
+  }
+})

@@ -1,6 +1,6 @@
 import { isRefusal } from './codex-refusals.ts'
 import { agentProfile } from './agent-profiles.ts'
-import { publicReasons } from './report.ts'
+import { publicReasons, readableScopeReasons } from './report.ts'
 import { platform } from './platform.ts'
 import schema from './result-schema.json' with { type: 'json' }
 
@@ -10,7 +10,7 @@ export function codexResult(raw: string, logs: string, duration: string) {
   if (
     !result ||
     !schema.properties.decision.enum.includes(result.decision) ||
-    !schema.properties.scopeReason.enum.includes(result.scopeReason) ||
+    !readableScopeReasons.includes(result.scopeReason) ||
     !schema.properties.needsInfoReason.enum.includes(result.needsInfoReason) ||
     typeof result.summary !== 'string' ||
     Object.keys(result).length !== schema.required.length
