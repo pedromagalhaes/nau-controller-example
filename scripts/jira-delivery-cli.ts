@@ -5,7 +5,7 @@ import { codexResult } from './codex-result.ts'
 import { clarificationDiagnostic } from './clarification.ts'
 import { analysisSchema } from './requirements.ts'
 import { agentProfile } from './agent-profiles.ts'
-import { appendFileSync, existsSync, readFileSync, writeFileSync } from 'node:fs'
+import { appendFileSync, existsSync, lstatSync, readFileSync, writeFileSync } from 'node:fs'
 import {
   authorize,
   blockDiagnostic,
@@ -135,9 +135,17 @@ if (mode === 'pin') {
   }
   if (!('manualChange' in metadata) && metadata.decision === 'out_of_scope') {
     const scopePhase = implementationStarted ? 'implementation' : 'analysis'
-    Object.assign(metadata, { scopePhase })
+    const patch = lstatSync(temp + '/agent-output/changes.patch', { throwIfNoEntry: false })
+    const scopePatch = !patch?.isFile() ? 'unknown' : patch.size > 0 ? 'present' : 'empty'
+    Object.assign(metadata, { scopePhase, scopePatch })
     const message =
-      'Agent scope decision: ' + scopePhase + ' / ' + (metadata.scopeReason ?? 'unspecified')
+      'Agent scope decision: ' +
+      scopePhase +
+      ' / ' +
+      (metadata.scopeReason ?? 'unspecified') +
+      '. Patch: ' +
+      scopePatch +
+      '. Gate skipped. No patch uploaded.'
     console.log(message)
     if (process.env.GITHUB_STEP_SUMMARY)
       appendFileSync(process.env.GITHUB_STEP_SUMMARY, message + '\n')

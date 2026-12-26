@@ -131,6 +131,11 @@ it('keeps Vue basket test permissions separate from reviewed copy changes', () =
     const prompt = buildPrompt(ticket, 'codex').split('</ticket>')[1]!
     expect(prompt).toContain('R1 candidates: src/App.vue.')
     expect(prompt).toContain('Target tests are read-only')
+    expect(prompt).toContain('after the gate: pnpm test:e2e')
+    expect(prompt).toContain('match required checks to their assigned runner')
+    expect(prompt).toContain('Use policy_local_execution only if')
+    expect(prompt).toContain('Use policy_test_authoring only if')
+    expect(prompt).not.toContain('Run all approved checks')
     expect(prompt).toContain('mandatory Playwright test')
     expect(prompt).not.toMatch(
       /Only these reviewed tests may change|update it in scope|add a focused unit test|with a unit test for bug fixes/,

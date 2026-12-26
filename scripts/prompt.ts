@@ -13,7 +13,7 @@ export function buildPrompt(ticket: DeliveryTicket, agent: string = defaultAgent
   const reviewed = Object.keys(target.reviewedTests ?? {})
   const readOnlyTests = Boolean(browser || (target.reviewedTests && !reviewed.length))
   const testRules = readOnlyTests
-    ? 'Target tests are read-only. Run all approved checks. Fix failures in application code. If a protected assertion must change, stop with out_of_scope and test_contract.'
+    ? 'Target tests are read-only. Run all agent-assigned checks. Fix failures in application code. If a protected assertion must change, stop with out_of_scope and test_contract.'
     : reviewed.length
       ? 'Only these reviewed tests may change: ' +
         reviewed.join(', ') +
@@ -52,7 +52,7 @@ This Jira delivery includes no separate comments or images. Read the original de
 ${scope}
 ${verification}
 ${target.layout === 'catalogue-react' ? 'The controller verified that pnpm build runs type-check and build-only. Run pnpm build to fulfil the build-only requirement. Do not invoke build-only separately.' : ''}
-${browser ? 'The controller adds a mandatory Playwright test after the gate, outside your patch. Coverage: ' + browser.coverage + ' Leave this check pending in not_verified. Keep target tests unchanged.' : ''}
+${browser ? 'The controller adds a mandatory Playwright test after the gate, outside your patch. Coverage: ' + browser.coverage + ' Leave this check pending in not_verified. Keep target tests unchanged. Before editing, match required checks to their assigned runner. A general requirement to test every change allows this mandatory coverage for the behaviours listed above. It does not require adding a test to the patch. Respect stricter explicit requirements.' : ''}
 Inspect permitted target files and relevant tests before deciding. ${target.R0.length ? `R0 candidates: ${target.R0.join(', ')}.` : ''}
 R1 candidates: ${target.R1.join(', ')}. The independent gate determines risk. Candidate paths never override forbidden paths, repository rules or ticket scope.
 ${coverage}
@@ -67,6 +67,7 @@ Decide one of:
 - "out_of_scope": the change itself requires a forbidden path, dependency change, new external resource, deployment, another repository or otherwise violates mandatory policy. Choose the most specific scopeReason. Use policy_required_check if the request requires bypassing a mandatory check, policy_test_integrity if it requires weakening tests, or policy_repository_rule if another explicit repository rule forbids the change. Use policy_conflict only as a last resort. Don't change any files. Explain why in plain language.
 
 ${clarificationGuide}
+Use policy_local_execution only if a repository rule explicitly requires the agent itself to run a controller-only check. Use policy_test_authoring only if a repository rule explicitly requires a new or edited test in the patch and no permitted path exists. A failed check alone is not a repository rule. If a real blocker emerges after editing, stop and report it truthfully. Never return implement to preserve partial work.
 Use policy_unlisted_test for a required test outside the approved profile, policy_baseline_test for an immutable browser assertion, and policy_project_instruction for an explicit AGENTS.md prohibition. A ticket contradiction is needs_info, never a repository rule.
 Never ask for permission to bypass policy. A mandatory policy violation remains out_of_scope.
 Set scopeReason to none unless out_of_scope and needsInfoReason to none unless needs_info.
