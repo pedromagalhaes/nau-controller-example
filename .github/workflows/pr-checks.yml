@@ -7,7 +7,7 @@ permissions:
 jobs:
   validate:
     name: NAU
-    uses: pedromagalhaes/ai-delivery-sandbox/.github/workflows/controller-check.yml@7b666059a4ed5fe63c97c18f8f669350fa929907
+    uses: pedromagalhaes/ai-delivery-sandbox/.github/workflows/controller-check.yml@3d54138b8c09c3a93aab89f42e36778d54d216af
   regression:
     name: Lint, type-check, unit tests, build
     needs: validate
@@ -22,7 +22,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: pedromagalhaes/ai-delivery-sandbox
-          ref: 7b666059a4ed5fe63c97c18f8f669350fa929907
+          ref: 3d54138b8c09c3a93aab89f42e36778d54d216af
           persist-credentials: false
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
