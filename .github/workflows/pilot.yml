@@ -22,7 +22,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: pedromagalhaes/ai-delivery-sandbox
-          ref: 7b666059a4ed5fe63c97c18f8f669350fa929907
+          ref: 3d54138b8c09c3a93aab89f42e36778d54d216af
           path: engine
           persist-credentials: false
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
